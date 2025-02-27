@@ -4,26 +4,24 @@ grammar Javamm;
     package pt.up.fe.comp2025;
 }
 
-CLASS : 'class' ;
-INT : 'int' ;
-PUBLIC : 'public' ;
-RETURN : 'return' ;
-
-INTEGER : [0-9] ;
-ID : [a-zA-Z]+ ;
+INTEGER : '0' | [1-9] [0-9]* ;
+ID : [a-zA-Z_$][a-zA-Z0-9_$]* ;
 
 WS : [ \t\n\r\f]+ -> skip ;
+LINE_COMMENT : '//' ~[\r\n]* -> skip;
+BLOCK_COMMENT : '/*' .*? '*/' -> skip;
 
 program
-    : classDecl EOF
+    : importDecl* classDecl EOF
     ;
 
+importDecl
+    : 'import' packageName+=ID ('.' packageName+=ID)* ';' #ImportStmt
+    ;
 
 classDecl
-    : CLASS name=ID
-        '{'
-        methodDecl*
-        '}'
+    : 'class' className=ID ('extends' parentClass=ID)?
+        '{' varDecl* methodDecl* '}'  #ClassStmt
     ;
 
 varDecl
@@ -31,12 +29,13 @@ varDecl
     ;
 
 type
-    : name= INT ;
+    : ('int' | 'boolean' | 'double' | 'float' | 'String' | 'void' | ID | 'int' '...' | 'int' '['']')  #TypeWithArray
+    ;
 
-methodDecl locals[boolean isPublic=false]
-    : (PUBLIC {$isPublic=true;})?
-        type name=ID
-        '(' param ')'
+methodDecl
+    : ('public')? type ID '(' (type ID (',' type ID)* )? ')'
+        '{' varDecl* stmt* returnStmt '}'
+    | ('public')? 'static' 'void' 'main' '(' 'String' '[' ']'  mainArgName=ID ')'
         '{' varDecl* stmt* '}'
     ;
 
@@ -44,15 +43,39 @@ param
     : type name=ID
     ;
 
+returnStmt
+    : 'return' expr ';'
+    ;
+
 stmt
-    : expr '=' expr ';' #AssignStmt //
-    | RETURN expr ';' #ReturnStmt
+    : '{' stmt* '}' #BlockStmt
+    | 'if' '(' expr ')' stmt ('else' stmt)? #IfStmt
+    | 'while' '(' expr ')' stmt #WhileStmt
+    | expr ';' #ExprStmt
+    | ID '=' expr ';' #AssignStmt
+    | ID '[' expr ']' '=' expr ';' #ArrayAssignStmt
+    | returnStmt #ReturnStatement
     ;
 
 expr
-    : expr op= '*' expr #BinaryExpr //
-    | expr op= '+' expr #BinaryExpr //
-    | value=INTEGER #IntegerLiteral //
-    | name=ID #VarRefExpr //
+    : '(' expr ')' #ParenExpr
+    | 'new' 'int' '[' expr ']' #NewArrayExpr
+    | 'new' ID '(' ')' #NewObjectExpr
+    | expr '[' expr ']' #ArrayAccessExpr
+    | expr '.' ID '(' (expr (',' expr)*)? ')' #MethodCallExpr
+    | expr '.' 'length' #LengthExpr
+    | 'this' #ThisExpr
+    | '!' expr #NotExpr
+    | expr op=('*' | '/') expr #BinaryOp
+    | expr op=('+' | '-') expr #BinaryOp
+    | expr op=('<' | '>' | '<=' | '>=' | '==' | '!=') expr #BinaryOp
+    | expr op='&&' expr #BinaryOp
+    | expr op='||' expr #BinaryOp
+    | expr '=' expr #AssignExpr
+    | '[' (expr (',' expr)*)? ']' #ArrayExpr
+    | value=INTEGER #IntegerLiteral
+    | value='true' #BooleanLiteral
+    | value='false' #BooleanLiteral
+    | name=ID #VarRefExpr
     ;
 
