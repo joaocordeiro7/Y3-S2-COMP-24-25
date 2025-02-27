@@ -5,7 +5,7 @@ grammar Javamm;
 }
 
 INTEGER : '0' | [1-9] [0-9]* ;
-ID : [a-zA-Z_][a-zA-Z0-9_]* ;
+ID : [a-zA-Z_$][a-zA-Z0-9_$]* ;
 
 WS : [ \t\n\r\f]+ -> skip ;
 LINE_COMMENT : '//' ~[\r\n]* -> skip;
@@ -29,13 +29,13 @@ varDecl
     ;
 
 type
-    : ('int' | 'boolean' | 'double' | 'float' | 'string' | 'void' | ID) ('[' ']')? #TypeWithArray
+    : ('int' | 'boolean' | 'double' | 'float' | 'String' | 'void' | ID | 'int' '...' | 'int' '['']')  #TypeWithArray
     ;
 
 methodDecl
-    : ('public')? ('static')? returnType=type methodName=ID '(' (param (',' param)*)? ')'
+    : ('public')? type ID '(' (type ID (',' type ID)* )? ')'
         '{' varDecl* stmt* returnStmt '}'
-    | 'public' 'static' 'void' 'main' '(' 'String' '[' ']' mainArgName=ID ')'
+    | ('public')? 'static' 'void' 'main' '(' 'String' '[' ']'  mainArgName=ID ')'
         '{' varDecl* stmt* '}'
     ;
 
@@ -72,6 +72,7 @@ expr
     | expr op='&&' expr #BinaryOp
     | expr op='||' expr #BinaryOp
     | expr '=' expr #AssignExpr
+    | '[' (expr (',' expr)*)? ']' #ArrayExpr
     | value=INTEGER #IntegerLiteral
     | value='true' #BooleanLiteral
     | value='false' #BooleanLiteral
