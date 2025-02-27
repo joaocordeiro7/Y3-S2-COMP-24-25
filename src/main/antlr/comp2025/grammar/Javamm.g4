@@ -4,7 +4,7 @@ grammar Javamm;
     package pt.up.fe.comp2025;
 }
 
-INTEGER : '0' | [1-9] [0-9]* ;
+INTEGER : [0]    | [1-9] [0-9]* ;
 ID : [a-zA-Z_$][a-zA-Z0-9_$]* ;
 
 WS : [ \t\n\r\f]+ -> skip ;
@@ -29,11 +29,19 @@ varDecl
     ;
 
 type
-    : ('int' | 'boolean' | 'double' | 'float' | 'String' | 'void' | ID | 'int' '...' | 'int' '['']')  #TypeWithArray
+    : 'int'  #Int
+    | 'boolean' #Boolean
+    | 'double' #Double
+    | 'float' #Float
+    | 'String' #String
+    | 'void' #Void
+    | ID #Id
+    | 'int' '...' #VarArgs
+    | 'int' '[' ']' #IntArray
     ;
 
 methodDecl
-    : ('public')? type ID '(' (type ID (',' type ID)* )? ')'
+    : ('public')? type ID '(' (param (',' param)* (',' 'int' '...'? ID)?)? ')'
         '{' varDecl* stmt* returnStmt '}'
     | ('public')? 'static' 'void' 'main' '(' 'String' '[' ']'  mainArgName=ID ')'
         '{' varDecl* stmt* '}'
@@ -44,12 +52,12 @@ param
     ;
 
 returnStmt
-    : 'return' expr ';'
+    : 'return' expr? ';'
     ;
 
 stmt
     : '{' stmt* '}' #BlockStmt
-    | 'if' '(' expr ')' stmt ('else' stmt)? #IfStmt
+    | 'if' '(' expr ')' stmt ('else' ('if' '(' expr ')' stmt | stmt))? #IfStmt
     | 'while' '(' expr ')' stmt #WhileStmt
     | expr ';' #ExprStmt
     | ID '=' expr ';' #AssignStmt
