@@ -29,15 +29,7 @@ varDecl
     ;
 
 type
-    : value='[' ']' #Array
-    | value='int' #Int
-    | value='boolean' #Boolean
-    | value='double' #Double
-    | value='float' #Float
-    | value='string' #String
-    | value='void' #Void
-    | value=ID #Custom
-    | value='int' '...' #Varargs
+    : ('int' | 'boolean' | 'double' | 'float' | 'string' | 'void' | ID) ('[' ']')? #TypeWithArray
     ;
 
 methodDecl
@@ -62,7 +54,7 @@ stmt
     | expr ';' #ExprStmt
     | ID '=' expr ';' #AssignStmt
     | ID '[' expr ']' '=' expr ';' #ArrayAssignStmt
-    | returnStmt #ReturnStmt
+    | returnStmt #ReturnStatement
     ;
 
 expr
