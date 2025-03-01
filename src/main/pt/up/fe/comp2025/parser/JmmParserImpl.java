@@ -2,15 +2,20 @@ package pt.up.fe.comp2025.parser;
 
 import org.antlr.v4.runtime.ANTLRInputStream;
 import org.antlr.v4.runtime.CommonTokenStream;
+import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.ast.antlr.AntlrParser;
 import pt.up.fe.comp.jmm.parser.JmmParser;
 import pt.up.fe.comp.jmm.parser.JmmParserResult;
 import pt.up.fe.comp.jmm.report.Report;
+import pt.up.fe.comp.jmm.report.ReportType;
 import pt.up.fe.comp.jmm.report.Stage;
 import pt.up.fe.comp2025.JavammLexer;
 import pt.up.fe.comp2025.JavammParser;
 
+import java.util.Collections;
 import java.util.Map;
+
+
 
 /**
  * Copyright 2022 SPeCS.
@@ -45,15 +50,26 @@ public class JmmParserImpl implements JmmParser {
             // Transforms tokens into a parse tree
             var parser = new JavammParser(tokens);
 
+            JmmParserResult parseResult = AntlrParser.parse(lex, parser, startingRule, config);
 
-            // Convert ANTLR CST to JmmNode AST
-            var r = AntlrParser.parse(lex, parser, startingRule, config);
+            // Check if the root node is present in the parse result
+            JmmNode rootNode = parseResult.getRootNode();
+            if (rootNode == null) {
+                int errorCount = parser.getNumberOfSyntaxErrors();
+                if (errorCount > 0) {
+                    return JmmParserResult.newError(
+                            new Report(ReportType.ERROR, Stage.SYNTATIC, -1, -1,
+                                    "Total syntax errors found: " + errorCount), config);
+                } else {
+                    return JmmParserResult.newError(
+                            new Report(ReportType.ERROR, Stage.SYNTATIC, -1, -1,
+                                    "Unknown error during parsing"), config);
+                }
+            }
 
-            //if (r.getRootNode() != null) {
-            //    System.out.println("AST:\n" + r.getRootNode().toTree());
-            //}
+            // If root node is present, return the result
+            return new JmmParserResult(rootNode, Collections.emptyList(), config);
 
-            return r;
 
         } catch (Exception e) {
             // There was an uncaught exception during parsing, create an error JmmParserResult without root node
