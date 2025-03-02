@@ -39,15 +39,16 @@ public class JmmSymbolTableBuilder {
         reports = new ArrayList<>();
 
         // TODO: After your grammar supports more things inside the program (e.g., imports) you will have to change this
-        var classDecl = root.getChild(0);
-        SpecsCheck.checkArgument(Kind.CLASS_DECL.check(classDecl), () -> "Expected a class declaration: " + classDecl);
-        String className = classDecl.get("name");
+        var classDecl = root.getChildren(CLASS_DECL).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Expected a class declaration found in the AST."));
+        String className = classDecl.get("className");
+        String parentClass =  classDecl.hasAttribute("parentClass") ? classDecl.get("parentClass") : null;
         var methods = buildMethods(classDecl);
         var returnTypes = buildReturnTypes(classDecl);
         var params = buildParams(classDecl);
         var locals = buildLocals(classDecl);
+        var imports = buildImports(root);
 
-        return new JmmSymbolTable(className, methods, returnTypes, params, locals);
+        return new JmmSymbolTable(className, parentClass, methods, returnTypes, params, locals, imports);
     }
 
 
@@ -108,5 +109,15 @@ public class JmmSymbolTableBuilder {
         return methods;
     }
 
+    private List<String> buildImports(JmmNode root) {
+        List<String> imports = new ArrayList<>();
+
+        for (var importNode : root.getChildren("ImportStmt")) {
+            var importPath = String.join(".", importNode.get("packageName"));
+            imports.add(importPath);
+        }
+
+        return imports;
+    }
 
 }
