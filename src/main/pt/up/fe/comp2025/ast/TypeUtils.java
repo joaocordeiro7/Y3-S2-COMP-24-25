@@ -22,13 +22,20 @@ public class TypeUtils {
     }
 
     public static Type convertType(JmmNode typeNode) {
+        if (!typeNode.getKind().equals("TypeStmt") && !typeNode.getKind().equals("VarArgs")) {
+            throw new RuntimeException("Unexpected type node: " + typeNode.getKind());
+        }
 
-        // TODO: When you support new types, this must be updated
-        var name = typeNode.get("name");
-        var isArray = false;
+        // Extract the base type (primitive type or object name)
+        String typeName = typeNode.get("baseType");
 
-        return new Type(name, isArray);
+        //check if its array by checking isArray
+        boolean isArray = typeNode.getChildren().stream()
+                .anyMatch(child -> child.getKind().equals("IsArray"));
+
+        return new Type(typeName, isArray);
     }
+
 
 
     /**

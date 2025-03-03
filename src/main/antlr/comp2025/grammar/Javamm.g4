@@ -29,22 +29,17 @@ varDecl
     ;
 
 type
-    : 'int'  #Int
-    | 'boolean' #Boolean
-    | 'double' #Double
-    | 'float' #Float
-    | 'String' #String
-    | 'void' #Void
-    | ID #Id
+    : baseType=('int' | 'boolean' | 'double' | 'float' | 'String' | 'void' | ID) isArray? #TypeStmt
     | 'int' '...' #VarArgs
-    | 'int' '[' ']' #IntArray
     ;
 
+isArray: '[' ']';
+
 methodDecl
-    : ('public')? type ID '(' (param (',' param)* (',' 'int' '...'? ID)?)? ')'
-        '{' varDecl* stmt* returnStmt '}'
-    | ('public')? 'static' 'void' 'main' '(' 'String' '[' ']'  mainArgName=ID ')'
-        '{' varDecl* stmt* '}'
+    : ('public')? returnType=type name=ID '(' (param (',' param)* (',' 'int' '...'? ID)?)? ')'
+        '{' varDecl* stmt* returnStmt '}' #MethodDeclaration
+    | ('public')? 'static' 'void' name='main' '(' 'String' '[' ']'  mainArgName=ID ')'
+        '{' varDecl* stmt* '}' #MainMethodDecl
     ;
 
 param

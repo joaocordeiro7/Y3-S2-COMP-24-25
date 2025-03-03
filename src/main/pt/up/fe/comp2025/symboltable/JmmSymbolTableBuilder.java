@@ -39,15 +39,31 @@ public class JmmSymbolTableBuilder {
         reports = new ArrayList<>();
 
         // TODO: After your grammar supports more things inside the program (e.g., imports) you will have to change this
-        var classDecl = root.getChild(0);
-        SpecsCheck.checkArgument(Kind.CLASS_DECL.check(classDecl), () -> "Expected a class declaration: " + classDecl);
-        String className = classDecl.get("name");
+        var classDecl = root.getChildren(CLASS_DECL).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Expected a class declaration found in the AST."));
+        String className = classDecl.get("className");
+        String parentClass =  classDecl.hasAttribute("parentClass") ? classDecl.get("parentClass") : null;
+        var fields = buildFields(classDecl);
         var methods = buildMethods(classDecl);
         var returnTypes = buildReturnTypes(classDecl);
         var params = buildParams(classDecl);
         var locals = buildLocals(classDecl);
+        var imports = buildImports(root);
 
-        return new JmmSymbolTable(className, methods, returnTypes, params, locals);
+        return new JmmSymbolTable(className, parentClass, fields, methods, returnTypes, params, locals, imports);
+    }
+
+    private List<Symbol> buildFields(JmmNode classDecl) {
+        List<Symbol> fields = new ArrayList<>();
+
+        for (var varDecl : classDecl.getChildren("VarDecl")) { // Look for field declarations
+            var name = varDecl.get("name");
+            var typeNode = varDecl.getChild(0); // The type is the first child
+
+            var type = TypeUtils.convertType(typeNode); // Convert typeNode to a Type object
+            fields.add(new Symbol(type, name));
+        }
+
+        return fields;
     }
 
 
@@ -56,8 +72,12 @@ public class JmmSymbolTableBuilder {
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("name");
-            // TODO: After you add more types besides 'int', you will have to update this
-            var returnType = TypeUtils.newIntType();
+            if (method.getKind().equals("MainMethodDecl")) {
+                map.put(name, new Type("void", false));
+                continue;
+            }
+            var returnTypeNode = method.getChild(0);
+            var returnType = TypeUtils.convertType(returnTypeNode);
             map.put(name, returnType);
         }
 
@@ -70,9 +90,14 @@ public class JmmSymbolTableBuilder {
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("name");
-            var params = method.getChildren(PARAM).stream()
-                    // TODO: When you support new types, this code has to be updated
-                    .map(param -> new Symbol(TypeUtils.newIntType(), param.get("name")))
+
+            var params = method.getChildren("Param").stream()
+                    .map(param -> {
+                        var typeNode = param.getChild(0); // First child is the type
+                        var type = TypeUtils.convertType(typeNode); // Convert type
+                        var paramName = param.get("name"); // Get name
+                        return new Symbol(type, paramName);
+                    })
                     .toList();
 
             map.put(name, params);
@@ -80,7 +105,6 @@ public class JmmSymbolTableBuilder {
 
         return map;
     }
-
     private Map<String, List<Symbol>> buildLocals(JmmNode classDecl) {
 
         var map = new HashMap<String, List<Symbol>>();
@@ -108,5 +132,15 @@ public class JmmSymbolTableBuilder {
         return methods;
     }
 
+    private List<String> buildImports(JmmNode root) {
+        List<String> imports = new ArrayList<>();
+
+        for (var importNode : root.getChildren("ImportStmt")) {
+            var importPath = String.join(".", importNode.get("packageName"));
+            imports.add(importPath);
+        }
+
+        return imports;
+    }
 
 }
