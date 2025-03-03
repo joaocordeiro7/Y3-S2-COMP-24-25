@@ -42,13 +42,28 @@ public class JmmSymbolTableBuilder {
         var classDecl = root.getChildren(CLASS_DECL).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Expected a class declaration found in the AST."));
         String className = classDecl.get("className");
         String parentClass =  classDecl.hasAttribute("parentClass") ? classDecl.get("parentClass") : null;
+        var fields = buildFields(classDecl);
         var methods = buildMethods(classDecl);
         var returnTypes = buildReturnTypes(classDecl);
         var params = buildParams(classDecl);
         var locals = buildLocals(classDecl);
         var imports = buildImports(root);
 
-        return new JmmSymbolTable(className, parentClass, methods, returnTypes, params, locals, imports);
+        return new JmmSymbolTable(className, parentClass, fields, methods, returnTypes, params, locals, imports);
+    }
+
+    private List<Symbol> buildFields(JmmNode classDecl) {
+        List<Symbol> fields = new ArrayList<>();
+
+        for (var varDecl : classDecl.getChildren("VarDecl")) { // Look for field declarations
+            var name = varDecl.get("name");
+            var typeNode = varDecl.getChild(0); // The type is the first child
+
+            var type = TypeUtils.convertType(typeNode); // Convert typeNode to a Type object
+            fields.add(new Symbol(type, name));
+        }
+
+        return fields;
     }
 
 

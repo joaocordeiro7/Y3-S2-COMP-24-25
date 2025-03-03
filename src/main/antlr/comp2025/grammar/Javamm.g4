@@ -29,7 +29,7 @@ varDecl
     ;
 
 type
-    : ('int' | 'boolean' | 'double' | 'float' | 'String' | 'void' | ID) ('[' ']')? #TypeStmt
+    : baseType=('int' | 'boolean' | 'double' | 'float' | 'String' | 'void' | ID) ('[' ']')? #TypeStmt
     | 'int' '...' #VarArgs
     ;
 
