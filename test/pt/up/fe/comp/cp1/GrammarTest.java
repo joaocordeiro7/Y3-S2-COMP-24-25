@@ -252,4 +252,44 @@ public class GrammarTest {
         TestUtils.parseVerbose("[10, 20, 30]", EXPRESSION);
     }
 
+    @Test
+    public void testCustom1() {
+        TestUtils.parseVerbose("class MethodsAndFields{\n" +
+                "\tint field1;\n" +
+                "\tboolean field2;\n" +
+                "\tMethodsAndFields field3;\n" +
+                "\t\n" +
+                "\tpublic int getField1(){\n" +
+                "\t\treturn field1;\n" +
+                "\t}\n" +
+                "\t\n" +
+                "\tpublic boolean getField2(){\n" +
+                "\t\treturn field2;\n" +
+                "\t}\n" +
+                "\t\n" +
+                "\tpublic MethodsAndFields getField3(){\n" +
+                "\t\treturn field3;\n" +
+                "\t}\n" +
+                "\t\n" +
+                "\tpublic int[] all(int a, boolean b, MethodsAndFields maf){\n" +
+                "\t\tint[] c;\n" +
+                "\t\treturn c;\n" +
+                "\t}\n" +
+                "\t\n" +
+                "\tpublic static void main(String[] args){\n" +
+                "\t\t\n" +
+                "\t}\n" +
+                "}");
+    }
+
+    @Test
+    public void testCustom2() {
+        TestUtils.parseVerbose("\n" +
+                "class Parameters{\n" +
+                "\n" +
+                "\tpublic int all(int a, boolean b, Parameters maf){\n" +
+                "\t\treturn 0;\n" +
+                "\t}\n" +
+                "}");
+    }
 }

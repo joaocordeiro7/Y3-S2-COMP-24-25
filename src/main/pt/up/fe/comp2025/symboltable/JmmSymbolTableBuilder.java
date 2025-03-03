@@ -72,8 +72,12 @@ public class JmmSymbolTableBuilder {
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("name");
-            // TODO: After you add more types besides 'int', you will have to update this
-            var returnType = TypeUtils.newIntType();
+            if (method.getKind().equals("MainMethodDecl")) {
+                map.put(name, new Type("void", false));
+                continue;
+            }
+            var returnTypeNode = method.getChild(0);
+            var returnType = TypeUtils.convertType(returnTypeNode);
             map.put(name, returnType);
         }
 
@@ -86,9 +90,14 @@ public class JmmSymbolTableBuilder {
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("name");
-            var params = method.getChildren(PARAM).stream()
-                    // TODO: When you support new types, this code has to be updated
-                    .map(param -> new Symbol(TypeUtils.newIntType(), param.get("name")))
+
+            var params = method.getChildren("Param").stream()
+                    .map(param -> {
+                        var typeNode = param.getChild(0); // First child is the type
+                        var type = TypeUtils.convertType(typeNode); // Convert type
+                        var paramName = param.get("name"); // Get name
+                        return new Symbol(type, paramName);
+                    })
                     .toList();
 
             map.put(name, params);
@@ -96,7 +105,6 @@ public class JmmSymbolTableBuilder {
 
         return map;
     }
-
     private Map<String, List<Symbol>> buildLocals(JmmNode classDecl) {
 
         var map = new HashMap<String, List<Symbol>>();

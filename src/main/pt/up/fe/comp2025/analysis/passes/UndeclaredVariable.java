@@ -48,6 +48,7 @@ public class UndeclaredVariable extends AnalysisVisitor {
             return null;
         }
 
+        // Var is a class field
         for (Symbol field: table.getFields()) {
             if(field.getName().equals(varRefName)) {
                 return null;

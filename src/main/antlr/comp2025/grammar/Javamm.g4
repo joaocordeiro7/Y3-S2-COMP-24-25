@@ -29,10 +29,11 @@ varDecl
     ;
 
 type
-    : baseType=('int' | 'boolean' | 'double' | 'float' | 'String' | 'void' | ID) ('[' ']')? #TypeStmt
+    : baseType=('int' | 'boolean' | 'double' | 'float' | 'String' | 'void' | ID) isArray? #TypeStmt
     | 'int' '...' #VarArgs
     ;
 
+isArray: '[' ']';
 
 methodDecl
     : ('public')? returnType=type name=ID '(' (param (',' param)* (',' 'int' '...'? ID)?)? ')'

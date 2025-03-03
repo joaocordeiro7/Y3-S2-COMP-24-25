@@ -29,8 +29,9 @@ public class TypeUtils {
         // Extract the base type (primitive type or object name)
         String typeName = typeNode.get("baseType");
 
-        // Check if it's an array by looking for child nodes
-        boolean isArray = typeNode.getNumChildren() > 0 && typeNode.getChild(0).getKind().equals("Bracket");
+        //check if its array by checking isArray
+        boolean isArray = typeNode.getChildren().stream()
+                .anyMatch(child -> child.getKind().equals("IsArray"));
 
         return new Type(typeName, isArray);
     }
