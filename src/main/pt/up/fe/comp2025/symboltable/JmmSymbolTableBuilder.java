@@ -106,16 +106,18 @@ public class JmmSymbolTableBuilder {
         return map;
     }
     private Map<String, List<Symbol>> buildLocals(JmmNode classDecl) {
-
         var map = new HashMap<String, List<Symbol>>();
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("name");
-            var locals = method.getChildren(VAR_DECL).stream()
-                    // TODO: When you support new types, this code has to be updated
-                    .map(varDecl -> new Symbol(TypeUtils.newIntType(), varDecl.get("name")))
-                    .toList();
 
+            var locals = method.getChildren(VAR_DECL).stream()
+                    .map(varDecl -> {
+                        var typeNode = varDecl.getChild(0); // First child of VarDecl is the TypeStmt
+                        var type = TypeUtils.convertType(typeNode);
+                        return new Symbol(type, varDecl.get("name"));
+                    })
+                    .toList();
 
             map.put(name, locals);
         }

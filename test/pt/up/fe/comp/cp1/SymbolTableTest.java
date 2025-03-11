@@ -130,4 +130,23 @@ public class SymbolTableTest {
         assertEquals("Parameter 2", "boolean", parameters.get(1).getType().getName());
         assertEquals("Parameter 3", "Parameters", parameters.get(2).getType().getName());
     }
+
+    @Test
+    public void LocalVariables() {
+        var semantics = test("symboltable/MethodsAndFields.jmm", false);
+        var st = semantics.getSymbolTable();
+
+        // Check that the method "all" has 1 local variable (c of type int[])
+        var localsAll = st.getLocalVariables("all");
+        assertEquals("Method 'all' should have one local variable", 1, localsAll.size());
+
+        var localVar = localsAll.get(0);
+        assertEquals("Variable 'c' should be of type int[]", "int", localVar.getType().getName());
+
+        // Check that the other methods have no local variables
+        assertEquals("Method 'getField1' should have no local variables", 0, st.getLocalVariables("getField1").size());
+        assertEquals("Method 'getField2' should have no local variables", 0, st.getLocalVariables("getField2").size());
+        assertEquals("Method 'getField3' should have no local variables", 0, st.getLocalVariables("getField3").size());
+        assertEquals("Method 'main' should have no local variables", 0, st.getLocalVariables("main").size());
+    }
 }
