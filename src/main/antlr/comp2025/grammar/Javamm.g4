@@ -63,22 +63,22 @@ stmt
 expr
     : '(' expr ')' #ParenExpr
     | 'new' 'int' '[' expr ']' #NewArrayExpr
-    | 'new' ID '(' ')' #NewObjectExpr
-    | expr '[' expr ']' #ArrayAccessExpr
-    | expr '.' ID '(' (expr (',' expr)*)? ')' #MethodCallExpr
-    | expr '.' 'length' #LengthExpr
+    | 'new' className=ID '(' ')' #NewObjectExpr
+    | array=expr '[' index=expr ']' #ArrayAccessExpr
+    | obj=expr '.' method=ID '(' (args+=expr (',' args+=expr)*)? ')' #MethodCallExpr
+    | array=expr '.' 'length' #LengthExpr
     | 'this' #ThisExpr
     | '!' expr #NotExpr
-    | expr op=('*' | '/') expr #BinaryOp
-    | expr op=('+' | '-') expr #BinaryOp
-    | expr op=('<' | '>' | '<=' | '>=' | '==' | '!=') expr #BinaryOp
-    | expr op='&&' expr #BinaryOp
-    | expr op='||' expr #BinaryOp
-    | expr '=' expr #AssignExpr
-    | '[' (expr (',' expr)*)? ']' #ArrayExpr
-    | value=INTEGER #IntegerLiteral
-    | value='true' #BooleanLiteral
-    | value='false' #BooleanLiteral
+    | left=expr op=('*' | '/') right=expr #BinaryOp
+    | left=expr op=('+' | '-') right=expr #BinaryOp
+    | left=expr op=('<' | '>' | '<=' | '>=' | '==' | '!=') right=expr #BinaryOp
+    | left=expr op='&&' right=expr #BinaryOp
+    | left=expr op='||' right=expr #BinaryOp
+    | target=expr '=' value=expr #AssignExpr
+    | '[' (elements+=expr (',' elements+=expr)*)? ']' #ArrayExpr
+    | intValue=INTEGER #IntegerLiteral
+    | boolValue='true' #BooleanLiteral
+    | boolValue='false' #BooleanLiteral
     | name=ID #VarRefExpr
     ;
 
