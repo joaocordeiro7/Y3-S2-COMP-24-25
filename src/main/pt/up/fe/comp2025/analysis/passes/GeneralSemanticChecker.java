@@ -105,18 +105,18 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
                         null)
                 );
             }
-        }
-
-        // Check if ReturnExpr is the same type as the method return type
-        var returnType = getExprType(returnExpr, table);
-        if (returnType != expectedReturnType) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    returnStmt.getLine(),
-                    returnStmt.getColumn(),
-                    "Return type '" + returnType.getName() + "' does not match method return type '" + expectedReturnType.getName() + "'.",
-                    null)
-            );
+        } else {
+            // Check if ReturnExpr is the same type as the method return type
+            var returnType = getExprType(returnExpr, table);
+            if (!expectedReturnType.equals(returnType)) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Return type '" + returnType.getName() + "' does not match method return type '" + expectedReturnType.getName() + "'.",
+                        null)
+                );
+            }
         }
 
         return null;
