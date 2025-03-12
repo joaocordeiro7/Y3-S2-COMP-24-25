@@ -57,22 +57,68 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
     // 🔍 Check return type validity
     private Void visitReturnStmt(JmmNode returnStmt, SymbolTable table) {
+        // Check if the return statement is inside a method
         if (currentMethod == null) return null;
 
-        var expectedReturnType = table.getReturnType(currentMethod);
+        // Get the return expression and the expected return type
         var returnExpr = returnStmt.getChild(0);
+        var expectedReturnType = table.getReturnType(currentMethod);
 
-        Type actualReturnType = getExprType(returnExpr, table);
+        // Check if the return expression is an array access
+        if (returnExpr.getKind().equals("ArrayAccessExpr")) {
+            // Get the array and index expressions
+            var arrayExpr = returnExpr.getChild(0);
+            var indexExpr = returnExpr.getChild(1);
 
-        if (!expectedReturnType.equals(actualReturnType)) {
+            // Check if the index expression is an integer
+            if (!indexExpr.getKind().equals("IntegerLiteral")) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Array index must be an integer.",
+                        null)
+                );
+            }
+
+            // Get the type of the array expression
+            var arrayType = getExprType(arrayExpr, table);
+
+            // Check if the array expression is an array
+            if (!arrayType.isArray()) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Cannot return an array access on a non-array type.",
+                        null)
+                );
+            }
+
+            // Check if the array type is the same as the expected return type
+            if (!arrayType.getName().equals(expectedReturnType.getName())) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Cannot return an array of type '" + arrayType.getName() + "' in a method that returns '" + expectedReturnType.getName() + "'.",
+                        null)
+                );
+            }
+        }
+
+        // Check if ReturnExpr is the same type as the method return type
+        var returnType = getExprType(returnExpr, table);
+        if (returnType != expectedReturnType) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     returnStmt.getLine(),
                     returnStmt.getColumn(),
-                    "Return type mismatch: expected " + expectedReturnType.getName() + ", but got " + actualReturnType.getName(),
+                    "Return type '" + returnType.getName() + "' does not match method return type '" + expectedReturnType.getName() + "'.",
                     null)
             );
         }
+
         return null;
     }
 
