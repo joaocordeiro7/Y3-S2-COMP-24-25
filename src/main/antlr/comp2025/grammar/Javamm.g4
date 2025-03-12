@@ -65,7 +65,7 @@ expr
     | 'new' 'int' '[' expr ']' #NewArrayExpr
     | 'new' className=ID '(' ')' #NewObjectExpr
     | array=expr '[' index=expr ']' #ArrayAccessExpr
-    | obj=expr '.' method=ID '(' (args+=expr (',' args+=expr)*)? ')' #MethodCallExpr
+    | obj=expr '.' method=ID '(' (expr (',' expr)*)? ')' #MethodCallExpr
     | array=expr '.' 'length' #LengthExpr
     | 'this' #ThisExpr
     | '!' expr #NotExpr
