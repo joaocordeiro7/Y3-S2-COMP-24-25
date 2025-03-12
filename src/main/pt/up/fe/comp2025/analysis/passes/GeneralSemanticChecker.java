@@ -116,9 +116,30 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
         String op = binaryOp.get("op");
 
-        if ((op.equals("*") || op.equals("+") || op.equals("-") || op.equals("/")) &&
-                (!leftType.getName().equals("int") || !rightType.getName().equals("int"))) {
+        // Check if the operator is valid
+        if (!(op.equals("*") || op.equals("+") || op.equals("-") || op.equals("/"))) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    binaryOp.getLine(),
+                    binaryOp.getColumn(),
+                    "Operator '" + op + "' is not valid for binary operations.",
+                    null
+            ));
+        }
 
+        // Check if both operands are of valid types
+        if (!(leftType.getName().equals(rightType.getName()))) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    binaryOp.getLine(),
+                    binaryOp.getColumn(),
+                    "Operator '" + op + "' cannot be applied to " + leftType.getName() + " and " + rightType.getName(),
+                    null
+            ));
+        }
+
+        // Check if both operands are of the same type (isArray)
+        if (leftType.isArray() != rightType.isArray()) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     binaryOp.getLine(),
