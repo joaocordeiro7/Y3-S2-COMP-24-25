@@ -150,6 +150,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         Type varType = getExprType(varRef, table);
         Type exprType = getExprType(assignExpr, table);
 
+        // Check if the variable is the same type as the expression
         if (!varType.equals(exprType)) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
@@ -158,6 +159,27 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
                     "Cannot assign a " + exprType.getName() + " to a " + varType.getName(),
                     null)
             );
+        }
+
+        // Check the expression for errors
+        if (exprType.isArray()) {
+            var expectedType = new Type(varType.getName(), false);
+
+            for (var child : assignExpr.getChildren()) {
+                getExprType(child, table);
+
+                if (!getExprType(child, table).equals(expectedType)) {
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            child.getLine(),
+                            child.getColumn(),
+                            "Cannot assign a " + getExprType(child, table).getName() + " to a " + expectedType.getName(),
+                            null)
+                    );
+
+                    return null;
+                }
+            }
         }
 
         return null;
@@ -361,7 +383,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
                 return getMethodCallType(expr, table);
             case "NewObjectExpr":
                 return new Type(expr.get("className"), false);
-            case "NewArrayExpr":
+            case "NewArrayExpr", "ArrayExpr":
                 return new Type(getExprType(expr.getChild(0), table).getName(), true);
             default:
                 throw new RuntimeException("Unexpected expression type: " + expr.getKind());

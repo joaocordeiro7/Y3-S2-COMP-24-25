@@ -26,6 +26,9 @@ public class TypeUtils {
             throw new RuntimeException("convertType was called on a non-type node: " + typeNode.getKind());
         }
 
+        if (typeNode.getKind().equals("VarArgs"))
+            return new Type("int", true);
+
         String typeName = typeNode.get("baseType");
         boolean isArray = typeNode.getChildren().stream().anyMatch(child -> child.getKind().equals("IsArray"));
 
