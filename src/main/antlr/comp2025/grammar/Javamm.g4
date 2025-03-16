@@ -26,6 +26,7 @@ classDecl
 
 varDecl
     : type name=ID ';' #VarDeclStmt
+    | type name=ID #ParamDeclStmt
     ;
 
 type
@@ -36,14 +37,10 @@ type
 isArray: '[' ']';
 
 methodDecl
-    : ('public')? returnType=type name=ID '(' (param (',' param)* (',' 'int' '...'? ID)?)? ')'
+    : ('public')? returnType=type name=ID '(' (varDecl (',' varDecl)* (',' 'int' '...'? ID)?)? ')'
         '{' varDecl* stmt* returnStmt '}' #MethodDeclaration
     | ('public')? 'static' 'void' name='main' '(' 'String' '[' ']'  mainArgName=ID ')'
         '{' varDecl* stmt* '}' #MainMethodDecl
-    ;
-
-param
-    : type name=ID
     ;
 
 returnStmt
@@ -81,4 +78,3 @@ expr
     | boolValue='false' #BooleanLiteral
     | name=ID #VarRefExpr
     ;
-
