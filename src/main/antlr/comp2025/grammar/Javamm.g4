@@ -4,7 +4,7 @@ grammar Javamm;
     package pt.up.fe.comp2025;
 }
 
-INTEGER : [0]    | [1-9] [0-9]* ;
+INTEGER : [0] | [1-9] [0-9]* ;
 ID : [a-zA-Z_$][a-zA-Z0-9_$]* ;
 
 WS : [ \t\n\r\f]+ -> skip ;
@@ -25,7 +25,7 @@ classDecl
     ;
 
 varDecl
-    : type name=ID ';'
+    : type name=ID ';' #VarDeclStmt
     ;
 
 type
@@ -65,7 +65,7 @@ expr
     | 'new' 'int' '[' expr ']' #NewArrayExpr
     | 'new' className=ID '(' ')' #NewObjectExpr
     | array=expr '[' index=expr ']' #ArrayAccessExpr
-    | obj=expr '.' method=ID '(' (args+=expr (',' args+=expr)*)? ')' #MethodCallExpr
+    | obj=expr '.' method=ID '(' (expr (',' expr)*)? ')' #MethodCallExpr
     | array=expr '.' 'length' #LengthExpr
     | 'this' #ThisExpr
     | '!' expr #NotExpr
