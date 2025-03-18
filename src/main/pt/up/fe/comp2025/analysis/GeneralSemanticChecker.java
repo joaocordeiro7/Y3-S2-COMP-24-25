@@ -16,9 +16,11 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
     @Override
     public void buildVisitor() {
-        // Statements
+        // Variable Declaration
+        addVisit(Kind.VAR_DECL, this::visitVarDeclStmt);
+        // Method Declaration
         addVisit(Kind.METHOD_DECL, this::visitMethodDecl);
-        // Logic Blocks
+        // Statements
         addVisit(Kind.IF_STMT, this::visitIfStmt);
         addVisit(Kind.WHILE_STMT, this::visitWhileStmt);
         addVisit(Kind.ARRAY_ASSIGN, this::visitArrayAssign);
@@ -34,6 +36,12 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         addVisit(Kind.ASSIGN_EXPR, this::visitAssignExpr);
         addVisit(Kind.ARRAY_EXPR, this::visitArrayExpr);
         addVisit(Kind.VAR_REF, this::visitVarRefExpr);
+    }
+
+    /* VARIABLE DECLARATION SECTION */
+
+    private Void visitVarDeclStmt(JmmNode node, SymbolTable symbolTable) {
+        return null;
     }
 
     /* METHOD DECLARATION SECTION */
@@ -247,6 +255,46 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
     // 🔍 Check array access expressions
     private Void visitArrayAccessExpr(JmmNode arrayAccessExpr, SymbolTable table) {
+        JmmNode varRef = arrayAccessExpr.getChild(0);
+        JmmNode indexExpr = arrayAccessExpr.getChild(1);
+
+        TypeUtils TU = new TypeUtils(table);
+        Type varType = TU.getVariableType(varRef);
+        Type indexType = TU.getExprType(indexExpr);
+
+        // Check if the variable exists
+        if (varType.getName().equals("unknown")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAccessExpr.getLine(),
+                    arrayAccessExpr.getColumn(),
+                    "Variable does not exist.",
+                    null)
+            );
+        }
+
+        // Check if the variable is an array
+        if (!varType.isArray()) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAccessExpr.getLine(),
+                    arrayAccessExpr.getColumn(),
+                    "Cannot access an index on a non-array type.",
+                    null)
+            );
+        }
+
+        // Check if the index is an integer
+        if (!indexType.getName().equals("int")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAccessExpr.getLine(),
+                    arrayAccessExpr.getColumn(),
+                    "Array index must be an integer.",
+                    null)
+            );
+        }
+
         return null;
     }
 
@@ -270,7 +318,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         TypeUtils TU = new TypeUtils(table);
         Type targetType = TU.getVariableType(objectNode);
 
-        if (targetType == null) {
+        if (targetType.getName().equals("unknown")) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     methodCall.getLine(),
@@ -374,7 +422,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         // Initialize the TypeUtils class
         TypeUtils TU = new TypeUtils(table);
 
-        Type varType = TU.getExprType(varRef);
+        Type varType = TU.getVariableType(varRef);
         Type exprType = TU.getExprType(assignExpr);
 
         // Check if the variable is the same type as the expression
