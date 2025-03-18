@@ -4,7 +4,7 @@ grammar Javamm;
     package pt.up.fe.comp2025;
 }
 
-INTEGER : [0]    | [1-9] [0-9]* ;
+INTEGER : [0] | [1-9] [0-9]* ;
 ID : [a-zA-Z_$][a-zA-Z0-9_$]* ;
 
 WS : [ \t\n\r\f]+ -> skip ;
@@ -21,11 +21,12 @@ importDecl
 
 classDecl
     : 'class' className=ID ('extends' parentClass=ID)?
-        '{' varDecl* methodDecl* '}'  #ClassStmt
+        '{' varDecl* methodDecl* '}' #ClassStmt
     ;
 
 varDecl
-    : type name=ID ';'
+    : type name=ID ';' #VarDeclStmt
+    | type name=ID #ParamDecl
     ;
 
 type
@@ -36,14 +37,10 @@ type
 isArray: '[' ']';
 
 methodDecl
-    : ('public')? returnType=type name=ID '(' (param (',' param)* (',' 'int' '...'? ID)?)? ')'
+    : ('public')? returnType=type name=ID '(' (varDecl (',' varDecl)* (',' 'int' '...'? ID)?)? ')'
         '{' varDecl* stmt* returnStmt '}' #MethodDeclaration
     | ('public')? 'static' 'void' name='main' '(' 'String' '[' ']'  mainArgName=ID ')'
-        '{' varDecl* stmt* '}' #MainMethodDecl
-    ;
-
-param
-    : type name=ID
+        '{' varDecl* stmt* '}' #MainMethod
     ;
 
 returnStmt
@@ -53,19 +50,18 @@ returnStmt
 stmt
     : '{' stmt* '}' #BlockStmt
     | 'if' '(' expr ')' stmt ('else' ('if' '(' expr ')' stmt | stmt))? #IfStmt
-    | 'while' '(' expr ')' stmt #WhileStmt
+    | 'while' '(' condition=expr ')' block=stmt #WhileStmt
+    | array=ID '[' index=expr ']' '=' value=expr ';' #ArrayAssign
+    | returnStmt #Return
     | expr ';' #ExprStmt
-    | ID '=' expr ';' #AssignStmt
-    | ID '[' expr ']' '=' expr ';' #ArrayAssignStmt
-    | returnStmt #ReturnStatement
     ;
 
 expr
     : '(' expr ')' #ParenExpr
-    | 'new' 'int' '[' expr ']' #NewArrayExpr
-    | 'new' className=ID '(' ')' #NewObjectExpr
-    | array=expr '[' index=expr ']' #ArrayAccessExpr
-    | obj=expr '.' method=ID '(' (expr (',' expr)*)? ')' #MethodCallExpr
+    | 'new' 'int' '[' arraySize=expr ']' #NewArray
+    | 'new' className=ID '(' ')' #NewObject
+    | array=expr '[' index=expr ']' #ArrayAccess
+    | obj=expr '.' method=ID '(' (expr (',' expr)*)? ')' #MethodCall
     | array=expr '.' 'length' #LengthExpr
     | 'this' #ThisExpr
     | '!' expr #NotExpr
@@ -75,10 +71,9 @@ expr
     | left=expr op='&&' right=expr #BinaryOp
     | left=expr op='||' right=expr #BinaryOp
     | target=expr '=' value=expr #AssignExpr
-    | '[' (elements+=expr (',' elements+=expr)*)? ']' #ArrayExpr
+    | '[' (expr (',' expr)*)? ']' #ArrayExpr
     | intValue=INTEGER #IntegerLiteral
     | boolValue='true' #BooleanLiteral
     | boolValue='false' #BooleanLiteral
-    | name=ID #VarRefExpr
+    | name=ID #VarRef
     ;
-

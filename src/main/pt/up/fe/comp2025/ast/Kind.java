@@ -6,58 +6,63 @@ import pt.up.fe.specs.util.SpecsStrings;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Enum that mirrors the nodes that are supported by the AST.
- *
  * This enum allows to handle nodes in a safer and more flexible way that using strings with the names of the nodes.
  */
 public enum Kind {
+    // Root
     PROGRAM,
+    // Import Declaration
+    IMPORT_DECL,
+    IMPORT_STMT,
+    // Class Declaration
     CLASS_DECL,
+    CLASS_STMT,
+    // Variable Declaration
     VAR_DECL,
+    VAR_DECL_STMT,
+    PARAM_DECL,
+    // Types
     TYPE,
+    TYPE_STMT,
+    VAR_ARGS,
+    // Method Declaration
     METHOD_DECL,
-    PARAM,
-    STMT,
-    ASSIGN_STMT,
+    METHOD_DECLARATION,
+    MAIN_METHOD,
+    // Return Statement
     RETURN_STMT,
+    // Statements
+    STMT,
+    BLOCK_STMT,
+    IF_STMT,
+    WHILE_STMT,
+    ARRAY_ASSIGN,
+    RETURN,
+    EXPR_STMT,
+    // Expressions
     EXPR,
-    BINARY_EXPR,
+    PAREN_EXPR,
+    NEW_ARRAY,
+    NEW_OBJECT,
+    ARRAY_ACCESS,
+    METHOD_CALL,
+    LENGTH_EXPR,
+    THIS_EXPR,
+    NOT_EXPR,
+    BINARY_OP,
+    ASSIGN_EXPR,
+    ARRAY_EXPR,
     INTEGER_LITERAL,
-    VAR_REF_EXPR;
-
+    BOOLEAN_LITERAL,
+    VAR_REF;
 
     private final String name;
 
-    private Kind(String name) {
-        this.name = name;
-    }
-
-    private Kind() {
+    Kind() {
         this.name = SpecsStrings.toCamelCase(name(), "_", true);
-    }
-
-    public static Kind fromString(String kind) {
-
-        for (Kind k : Kind.values()) {
-            if (k.getNodeName().equals(kind)) {
-                return k;
-            }
-        }
-        throw new RuntimeException("Could not convert string '" + kind + "' to a Kind");
-    }
-
-    public static List<String> toNodeName(Kind firstKind, Kind... otherKinds) {
-        var nodeNames = new ArrayList<String>();
-        nodeNames.add(firstKind.getNodeName());
-
-        for(Kind kind : otherKinds) {
-            nodeNames.add(kind.getNodeName());
-        }
-
-        return nodeNames;
     }
 
     public String getNodeName() {
@@ -69,11 +74,33 @@ public enum Kind {
         return getNodeName();
     }
 
+    public static Kind fromString(String kind) {
+        for (Kind k : Kind.values()) {
+            if (k.getNodeName().equals(kind)) {
+                return k;
+            }
+        }
+        throw new RuntimeException("Could not convert string '" + kind + "' to a Kind");
+    }
+
+    /* Unused Methods */
+
+    /**
+     * Returns a list with the node names of the given kinds.
+     */
+    public static List<String> toNodeName(Kind firstKind, Kind... otherKinds) {
+        var nodeNames = new ArrayList<String>();
+        nodeNames.add(firstKind.getNodeName());
+
+        for(Kind kind : otherKinds) {
+            nodeNames.add(kind.getNodeName());
+        }
+
+        return nodeNames;
+    }
+
     /**
      * Tests if the given JmmNode has the same kind as this type.
-     *
-     * @param node
-     * @return
      */
     public boolean check(JmmNode node) {
         return node.isInstance(this);
@@ -81,47 +108,27 @@ public enum Kind {
 
     /**
      * Performs a check and throws if the test fails. Otherwise, does nothing.
-     *
-     * @param node
      */
     public void checkOrThrow(JmmNode node) {
-
-        if (!check(node)) {
+        if (!check(node))
             throw new RuntimeException("Node '" + node + "' is not a '" + getNodeName() + "'");
-        }
     }
 
     /**
      * Performs a check on all kinds to test and returns false if none matches. Otherwise, returns true.
-     *
-     * @param node
-     * @param kindsToTest
-     * @return
      */
     public static boolean check(JmmNode node, Kind... kindsToTest) {
-
-        for (Kind k : kindsToTest) {
-
-            // if any matches, return successfully
-            if (k.check(node)) {
-
+        for (Kind k : kindsToTest)
+            if (k.check(node))
                 return true;
-            }
-        }
-
         return false;
     }
 
     /**
      * Performs a check an all kinds to test and throws if none matches. Otherwise, does nothing.
-     *
-     * @param node
-     * @param kindsToTest
      */
     public static void checkOrThrow(JmmNode node, Kind... kindsToTest) {
-        if (!check(node, kindsToTest)) {
-            // throw if none matches
+        if (!check(node, kindsToTest))
             throw new RuntimeException("Node '" + node + "' is not any of " + Arrays.asList(kindsToTest));
-        }
     }
 }

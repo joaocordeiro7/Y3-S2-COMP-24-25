@@ -2,12 +2,8 @@ package pt.up.fe.comp2025.symboltable;
 
 import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.Type;
-import pt.up.fe.comp2025.ast.TypeUtils;
-import pt.up.fe.specs.util.SpecsCheck;
-import pt.up.fe.specs.util.exceptions.NotImplementedException;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class JmmSymbolTable extends AJmmSymbolTable {
 
@@ -41,7 +37,7 @@ public class JmmSymbolTable extends AJmmSymbolTable {
 
     @Override
     public List<String> getImports() {
-        return this.imports;
+        return imports;
     }
 
     @Override
@@ -56,18 +52,18 @@ public class JmmSymbolTable extends AJmmSymbolTable {
 
     @Override
     public List<Symbol> getFields() {
-        return this.fields;
+        return fields;
     }
-
 
     @Override
     public List<String> getMethods() {
         return methods;
     }
 
-
     @Override
     public Type getReturnType(String methodSignature) {
+        if (methodSignature.equals("main"))
+            return new Type("void", false);
         return returnTypes.get(methodSignature);
     }
 
@@ -85,6 +81,4 @@ public class JmmSymbolTable extends AJmmSymbolTable {
     public String toString() {
         return print();
     }
-
-
 }
