@@ -59,7 +59,7 @@ public class TypeUtils {
     }
 
     // 🔍 Get variable type
-    private Type getVariableType(JmmNode varRef) {
+    public Type getVariableType(JmmNode varRef) {
         String varName = varRef.get("name");
 
         for (Symbol field : table.getFields()) {
@@ -76,7 +76,7 @@ public class TypeUtils {
             }
         }
 
-        throw new RuntimeException("Unknown variable: " + varName);
+        return new Type("unknown", false);
     }
 
     // 🔍 Get method return type
