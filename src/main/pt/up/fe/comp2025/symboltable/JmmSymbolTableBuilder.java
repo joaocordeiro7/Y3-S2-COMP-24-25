@@ -2,12 +2,9 @@ package pt.up.fe.comp2025.symboltable;
 
 import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.Type;
-import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.report.Report;
-import pt.up.fe.comp.jmm.report.Stage;
-import pt.up.fe.comp2025.ast.Kind;
 import pt.up.fe.comp2025.ast.TypeUtils;
-import pt.up.fe.specs.util.SpecsCheck;
+import pt.up.fe.comp.jmm.ast.JmmNode;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,44 +15,44 @@ import static pt.up.fe.comp2025.ast.Kind.*;
 
 public class JmmSymbolTableBuilder {
 
-    // In case we want to already check for some semantic errors during symbol table building.
     private List<Report> reports;
 
     public List<Report> getReports() {
         return reports;
     }
 
-    private static Report newError(JmmNode node, String message) {
-        return Report.newError(
-                Stage.SEMANTIC,
-                node.getLine(),
-                node.getColumn(),
-                message,
-                null);
-    }
-
     public JmmSymbolTable build(JmmNode root) {
 
         reports = new ArrayList<>();
 
-        // TODO: After your grammar supports more things inside the program (e.g., imports) you will have to change this
-        var classDecl = root.getChildren(CLASS_DECL).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Expected a class declaration found in the AST."));
+        // Get the class declaration node
+        var classDecl = root.getChildren(CLASS_DECL).stream().findFirst().orElseThrow(
+                () -> new IllegalArgumentException("Expected a class declaration found in the AST."));
+
+        // Fetch imports from the AST
+        var imports = buildImports(root);
+
+        // Get the class declaration parameters
         String className = classDecl.get("className");
         String parentClass =  classDecl.hasAttribute("parentClass") ? classDecl.get("parentClass") : null;
+
+        // Fetch class elements
         var fields = buildFields(classDecl);
         var methods = buildMethods(classDecl);
-        var returnTypes = buildReturnTypes(classDecl);
+
+        // Fetch method parameters, locals and return types
         var params = buildParams(classDecl);
         var locals = buildLocals(classDecl);
-        var imports = buildImports(root);
+        var returnTypes = buildReturnTypes(classDecl);
 
         return new JmmSymbolTable(className, parentClass, fields, methods, returnTypes, params, locals, imports);
     }
 
+    // 🔍 Fetch all fields from the AST
     private List<Symbol> buildFields(JmmNode classDecl) {
         List<Symbol> fields = new ArrayList<>();
 
-        for (var varDecl : classDecl.getChildren("VarDecl")) { // Look for field declarations
+        for (var varDecl : classDecl.getChildren(VAR_DECL_STMT)) { // Look for field declarations
             var name = varDecl.get("name");
             var typeNode = varDecl.getChild(0); // The type is the first child
 
@@ -66,13 +63,13 @@ public class JmmSymbolTableBuilder {
         return fields;
     }
 
-
+    // 🔍 Fetch all return types from the AST
     private Map<String, Type> buildReturnTypes(JmmNode classDecl) {
         Map<String, Type> map = new HashMap<>();
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("name");
-            if (method.getKind().equals("MainMethodDecl")) {
+            if (method.getKind().equals("MainMethod")) {
                 map.put(name, new Type("void", false));
                 continue;
             }
@@ -84,14 +81,14 @@ public class JmmSymbolTableBuilder {
         return map;
     }
 
-
+    // 🔍 Fetch all parameters from the AST
     private Map<String, List<Symbol>> buildParams(JmmNode classDecl) {
         Map<String, List<Symbol>> map = new HashMap<>();
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("name");
 
-            var params = method.getChildren("Param").stream()
+            var params = method.getChildren("ParamDecl").stream()
                     .map(param -> {
                         var typeNode = param.getChild(0); // First child is the type
                         var type = TypeUtils.convertType(typeNode); // Convert type
@@ -105,13 +102,15 @@ public class JmmSymbolTableBuilder {
 
         return map;
     }
+
+    // 🔍 Fetch all locals from the AST
     private Map<String, List<Symbol>> buildLocals(JmmNode classDecl) {
         var map = new HashMap<String, List<Symbol>>();
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("name");
 
-            var locals = method.getChildren(VAR_DECL).stream()
+            var locals = method.getChildren(VAR_DECL_STMT).stream()
                     .map(varDecl -> {
                         var typeNode = varDecl.getChild(0); // First child of VarDecl is the TypeStmt
                         var type = TypeUtils.convertType(typeNode);
@@ -125,15 +124,14 @@ public class JmmSymbolTableBuilder {
         return map;
     }
 
+    // 🔍 Fetch all methods from the AST
     private List<String> buildMethods(JmmNode classDecl) {
-
-        var methods = classDecl.getChildren(METHOD_DECL).stream()
+        return classDecl.getChildren(METHOD_DECL).stream()
                 .map(method -> method.get("name"))
                 .toList();
-
-        return methods;
     }
 
+    // 🔍 Fetch all imports from the AST
     private List<String> buildImports(JmmNode root) {
         List<String> imports = new ArrayList<>();
 
@@ -144,5 +142,4 @@ public class JmmSymbolTableBuilder {
 
         return imports;
     }
-
 }
