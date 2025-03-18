@@ -1,4 +1,4 @@
-package pt.up.fe.comp2025.analysis.passes;
+package pt.up.fe.comp2025.analysis;
 
 import pt.up.fe.comp2025.ast.Kind;
 import pt.up.fe.specs.util.SpecsCheck;
@@ -6,9 +6,9 @@ import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.report.Stage;
 import pt.up.fe.comp.jmm.report.Report;
 import pt.up.fe.comp.jmm.analysis.table.Type;
-import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
-import pt.up.fe.comp2025.analysis.AnalysisVisitor;
+
+import pt.up.fe.comp2025.ast.TypeUtils;
 
 public class GeneralSemanticChecker extends AnalysisVisitor {
 
@@ -18,7 +18,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
     public void buildVisitor() {
         // Statements
         addVisit(Kind.METHOD_DECL, this::visitMethodDecl);
-        addVisit(Kind.VAR_REF_EXPR, this::visitVarRefExpr);
+        addVisit(Kind.VAR_REF, this::visitVarRefExpr);
         addVisit(Kind.RETURN_STMT, this::visitReturnStmt);
         // Expressions
         addVisit("BinaryOp", this::visitBinaryOp);
@@ -34,21 +34,12 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         JmmNode left = binaryOp.getChild(0);
         JmmNode right = binaryOp.getChild(1);
 
-        Type leftType = getExprType(left, table);
-        Type rightType = getExprType(right, table);
+        TypeUtils TU = new TypeUtils(table);
+
+        Type leftType = TU.getExprType(left);
+        Type rightType = TU.getExprType(right);
 
         String op = binaryOp.get("op");
-
-        // Check if the operator is valid
-        if (!(op.equals("*") || op.equals("+") || op.equals("-") || op.equals("/"))) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    binaryOp.getLine(),
-                    binaryOp.getColumn(),
-                    "Operator '" + op + "' is not valid for binary operations.",
-                    null
-            ));
-        }
 
         // Check if both operands are of valid types
         if (!(leftType.getName().equals(rightType.getName()))) {
@@ -84,6 +75,9 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         var returnExpr = returnStmt.getChild(0);
         var expectedReturnType = table.getReturnType(currentMethod);
 
+        // Initialize the TypeUtils class
+        TypeUtils TU = new TypeUtils(table);
+
         // Check if the return expression is an array access
         if (returnExpr.getKind().equals("ArrayAccessExpr")) {
             // Get the array and index expressions
@@ -102,7 +96,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             }
 
             // Get the type of the array expression
-            var arrayType = getExprType(arrayExpr, table);
+            var arrayType = TU.getExprType(arrayExpr);
 
             // Check if the array expression is an array
             if (!arrayType.isArray()) {
@@ -127,7 +121,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             }
         } else {
             // Check if ReturnExpr is the same type as the method return type
-            var returnType = getExprType(returnExpr, table);
+            var returnType = TU.getExprType(returnExpr);
             if (!expectedReturnType.equals(returnType)) {
                 addReport(Report.newError(
                         Stage.SEMANTIC,
@@ -147,8 +141,11 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         JmmNode varRef = assignStmt.getChild(0);
         JmmNode assignExpr = assignStmt.getChild(1);
 
-        Type varType = getExprType(varRef, table);
-        Type exprType = getExprType(assignExpr, table);
+        // Initialize the TypeUtils class
+        TypeUtils TU = new TypeUtils(table);
+
+        Type varType = TU.getExprType(varRef);
+        Type exprType = TU.getExprType(assignExpr);
 
         // Check if the variable is the same type as the expression
         if (!varType.equals(exprType)) {
@@ -166,14 +163,12 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             var expectedType = new Type(varType.getName(), false);
 
             for (var child : assignExpr.getChildren()) {
-                getExprType(child, table);
-
-                if (!getExprType(child, table).equals(expectedType)) {
+                if (!TU.getExprType(child).equals(expectedType)) {
                     addReport(Report.newError(
                             Stage.SEMANTIC,
                             child.getLine(),
                             child.getColumn(),
-                            "Cannot assign a " + getExprType(child, table).getName() + " to a " + expectedType.getName(),
+                            "Cannot assign a " + TU.getExprType(child).getName() + " to a " + expectedType.getName(),
                             null)
                     );
 
@@ -224,7 +219,8 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         JmmNode thenStmt = ifStmt.getChild(1);
         JmmNode elseStmt = ifStmt.getChild(2);
 
-        Type conditionType = getExprType(condition, table);
+        TypeUtils TU = new TypeUtils(table);
+        Type conditionType = TU.getExprType(condition);
 
         // Check if condition is a boolean expression
         if (!(conditionType.getName().equals("boolean") || conditionType.getName().equals("int"))) {
@@ -256,7 +252,8 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         JmmNode condition = whileStmt.getChild(0);
         JmmNode blockStmt = whileStmt.getChild(1);
 
-        Type conditionType = getExprType(condition, table);
+        TypeUtils TU = new TypeUtils(table);
+        Type conditionType = TU.getExprType(condition);
 
         // Check if block statement is not empty
         if (blockStmt.getChildren().isEmpty()) {
@@ -362,82 +359,5 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         }
 
         return null;
-    }
-
-    /*
-     * Helper methods
-     */
-
-    // 🔍 Get type of expressions
-    public Type getExprType(JmmNode expr, SymbolTable table) {
-        switch (expr.getKind()) {
-            case "IntegerLiteral":
-                return new Type("int", false);
-            case "BooleanLiteral":
-                return new Type("boolean", false);
-            case "VarRefExpr":
-                return getVarType(expr, table);
-            case "BinaryOp":
-                return getBinaryOpType(expr, table);
-            case "MethodCallExpr":
-                return getMethodCallType(expr, table);
-            case "NewObjectExpr":
-                return new Type(expr.get("className"), false);
-            case "NewArrayExpr", "ArrayExpr":
-                return new Type(getExprType(expr.getChild(0), table).getName(), true);
-            default:
-                throw new RuntimeException("Unexpected expression type: " + expr.getKind());
-        }
-    }
-
-    // 🔍 Get variable type from symbol table
-    private Type getVarType(JmmNode varRef, SymbolTable table) {
-        String varName = varRef.get("name");
-
-        for (Symbol local : table.getLocalVariables(currentMethod)) {
-            if (local.getName().equals(varName)) return local.getType();
-        }
-        for (Symbol param : table.getParameters(currentMethod)) {
-            if (param.getName().equals(varName)) return param.getType();
-        }
-        for (Symbol field : table.getFields()) {
-            if (field.getName().equals(varName)) return field.getType();
-        }
-
-        addReport(Report.newError(
-                Stage.SEMANTIC,
-                varRef.getLine(),
-                varRef.getColumn(),
-                "Variable '" + varName + "' is not declared.",
-                null));
-
-        return new Type("unknown", false);
-    }
-
-    // 🔍 Get binary operation type
-    private Type getBinaryOpType(JmmNode binaryOp, SymbolTable table) {
-        String operator = binaryOp.get("op");
-
-        if (operator.equals("&&") || operator.equals("||"))
-            return new Type("boolean", false);
-
-        return new Type("int", false);
-    }
-
-    // 🔍 Get method call type from symbol table
-    private Type getMethodCallType(JmmNode methodCall, SymbolTable table) {
-        String methodName = methodCall.get("method");
-
-        if (!table.getMethods().contains(methodName)) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    methodCall.getLine(),
-                    methodCall.getColumn(),
-                    "Method '" + methodName + "' is not defined.",
-                    null));
-            return new Type("unknown", false);
-        }
-
-        return table.getReturnType(methodName);
     }
 }
