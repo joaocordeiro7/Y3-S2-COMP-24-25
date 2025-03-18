@@ -36,9 +36,9 @@ public class TypeUtils {
     public Type getExprType(JmmNode expr) {
         return switch (Kind.fromString(expr.getKind())) {
             case EXPR, ARRAY_ACCESS, THIS_EXPR, ASSIGN_EXPR -> getExprType(expr.getChild(0));
-            case PAREN_EXPR, ARRAY_EXPR -> getChildOrVoid(expr);
+            case PAREN_EXPR -> getChildOrVoid(expr);
             case NEW_OBJECT -> new Type(expr.get("className"), false);
-            case NEW_ARRAY -> new Type("int", true);
+            case NEW_ARRAY, ARRAY_EXPR -> new Type("int", true);
             case VAR_REF -> getVariableType(expr);
             case BINARY_OP -> getBinaryOpType(expr);
             case METHOD_CALL -> getMethodReturnType(expr);
