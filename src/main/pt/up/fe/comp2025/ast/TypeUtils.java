@@ -6,6 +6,7 @@ import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp2025.symboltable.JmmSymbolTable;
 
+
 /**
  * Utility methods regarding types.
  */
@@ -59,7 +60,7 @@ public class TypeUtils {
     }
 
     // 🔍 Get variable type
-    private Type getVariableType(JmmNode varRef) {
+    public Type getVariableType(JmmNode varRef) {
         String varName = varRef.get("name");
 
         for (Symbol field : table.getFields()) {
@@ -76,8 +77,9 @@ public class TypeUtils {
             }
         }
 
-        throw new RuntimeException("Unknown variable: " + varName);
+        return new Type("unknown", false);
     }
+
 
     // 🔍 Get method return type
     private Type getMethodReturnType(JmmNode methodCall) {

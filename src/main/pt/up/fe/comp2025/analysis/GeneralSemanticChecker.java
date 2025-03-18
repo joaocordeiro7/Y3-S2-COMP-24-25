@@ -23,7 +23,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         // Expressions
         addVisit("BinaryOp", this::visitBinaryOp);
         addVisit("AssignExpr", this::visitAssignStmt);
-        addVisit("MethodCallExpr", this::visitMethodCallExpr);
+        addVisit("MethodCall", this::visitMethodCallExpr);
         // Logic Blocks
         addVisit("IfStmt", this::visitIfStmt);
         addVisit("WhileStmt", this::visitWhileStmt);
@@ -182,36 +182,73 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
     // 🔍 Check method calls
     private Void visitMethodCallExpr(JmmNode methodCall, SymbolTable table) {
-        var methodName = methodCall.get("method");
+        String methodName = methodCall.get("method");
 
-        // Check if method is declared
+        if (methodCall.getNumChildren() == 0) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    methodCall.getLine(),
+                    methodCall.getColumn(),
+                    "Invalid method call structure: missing target object for method '" + methodName + "'.",
+                    null
+            ));
+            return null;
+        }
+
+        JmmNode objectNode = methodCall.getChild(0);
+
+        TypeUtils TU = new TypeUtils(table);
+        Type targetType = TU.getVariableType(objectNode);
+
+        if (targetType == null) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    methodCall.getLine(),
+                    methodCall.getColumn(),
+                    "Cannot determine type of object in method call '" + methodName + "'.",
+                    null
+            ));
+            return null;
+        }
+
+        if (!table.getClassName().equals(targetType.getName()) && !table.getImports().contains(targetType.getName())) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    methodCall.getLine(),
+                    methodCall.getColumn(),
+                    "Method call on unknown type '" + targetType.getName() + "'.",
+                    null
+            ));
+            return null;
+        }
+
         if (!table.getMethods().contains(methodName)) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     methodCall.getLine(),
                     methodCall.getColumn(),
-                    "Method '" + methodName + "' is not declared.",
-                    null)
-            );
+                    "Method '" + methodName + "' does not exist in class '" + targetType.getName() + "'.",
+                    null
+            ));
             return null;
         }
 
         var expectedParams = table.getParameters(methodName);
         var actualArgs = methodCall.getChildren("Expr");
 
-        // Check if the number of arguments is correct
         if (expectedParams.size() != actualArgs.size()) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     methodCall.getLine(),
                     methodCall.getColumn(),
                     "Method '" + methodName + "' expects " + expectedParams.size() + " parameters, but got " + actualArgs.size(),
-                    null)
-            );
+                    null
+            ));
         }
-
+        System.out.println("Declared methods: " + table.getMethods());
         return null;
     }
+
 
     // 🔍 Check if statements
     private Void visitIfStmt(JmmNode ifStmt, SymbolTable table) {
