@@ -230,8 +230,19 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
                 );
             }
         } else {
-            // Check if ReturnExpr is the same type as the method return type
+            // Check return statement type
             var returnType = TU.getExprType(returnExpr);
+
+            if (returnType.getName().equals("unknown")) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Cannot determine return type.",
+                        null)
+                );
+            }
+
             if (!expectedReturnType.equals(returnType)) {
                 addReport(Report.newError(
                         Stage.SEMANTIC,
@@ -259,7 +270,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         JmmNode indexExpr = arrayAccessExpr.getChild(1);
 
         TypeUtils TU = new TypeUtils(table);
-        Type varType = TU.getVariableType(varRef);
+        Type varType = TU.getExprType(varRef);
         Type indexType = TU.getExprType(indexExpr);
 
         // Check if the variable exists
@@ -316,7 +327,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         JmmNode objectNode = methodCall.getChild(0);
 
         TypeUtils TU = new TypeUtils(table);
-        Type targetType = TU.getVariableType(objectNode);
+        Type targetType = TU.getExprType(objectNode);
 
         if (targetType.getName().equals("unknown")) {
             addReport(Report.newError(
@@ -422,18 +433,20 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         // Initialize the TypeUtils class
         TypeUtils TU = new TypeUtils(table);
 
-        Type varType = TU.getVariableType(varRef);
+        Type varType = TU.getExprType(varRef);
         Type exprType = TU.getExprType(assignExpr);
 
         // Check if the variable is the same type as the expression
         if (!varType.equals(exprType)) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    assignStmt.getLine(),
-                    assignStmt.getColumn(),
-                    "Cannot assign a " + exprType.getName() + " to a " + varType.getName(),
-                    null)
-            );
+            if (!(exprType.getName().equals(table.getClassName()) && varType.getName().equals(table.getSuper())))
+                if (!(table.getImports().contains(exprType.getName()) && table.getImports().contains(varType.getName())))
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            assignStmt.getLine(),
+                            assignStmt.getColumn(),
+                            "Cannot assign a " + exprType.getName() + " to a " + varType.getName(),
+                            null)
+                    );
         }
 
         // Check the expression for errors

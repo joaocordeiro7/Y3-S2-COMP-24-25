@@ -59,7 +59,7 @@ public class TypeUtils {
     }
 
     // 🔍 Get variable type
-    public Type getVariableType(JmmNode varRef) {
+    private Type getVariableType(JmmNode varRef) {
         String varName = varRef.get("name");
 
         for (Symbol field : table.getFields()) {
@@ -81,13 +81,13 @@ public class TypeUtils {
 
     // 🔍 Get method return type
     private Type getMethodReturnType(JmmNode methodCall) {
-        String methodName = methodCall.get("name");
+        String methodName = methodCall.get("method");
 
         for (String method : table.getMethods()) {
             if (method.equals(methodName)) return table.getReturnType(method);
         }
 
-        throw new RuntimeException("Unknown method: " + methodName);
+        return new Type("unknown", false);
     }
 
     // 🔍 Get child or void type
