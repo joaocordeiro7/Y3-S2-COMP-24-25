@@ -16,163 +16,74 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
     @Override
     public void buildVisitor() {
-        // Statements
+        // Variable Declaration
+        addVisit(Kind.VAR_DECL, this::visitVarDeclStmt);
+        // Method Declaration
         addVisit(Kind.METHOD_DECL, this::visitMethodDecl);
-        addVisit(Kind.VAR_REF, this::visitVarRefExpr);
+        // Statements
+        addVisit(Kind.IF_STMT, this::visitIfStmt);
+        addVisit(Kind.WHILE_STMT, this::visitWhileStmt);
+        addVisit(Kind.ARRAY_ASSIGN, this::visitArrayAssign);
         addVisit(Kind.RETURN_STMT, this::visitReturnStmt);
         // Expressions
-        addVisit("BinaryOp", this::visitBinaryOp);
-        addVisit("AssignExpr", this::visitAssignStmt);
-        addVisit("MethodCall", this::visitMethodCallExpr);
-        // Logic Blocks
-        addVisit("IfStmt", this::visitIfStmt);
-        addVisit("WhileStmt", this::visitWhileStmt);
+        addVisit(Kind.NEW_ARRAY, this::visitNewArrayExpr);
+        addVisit(Kind.ARRAY_ACCESS, this::visitArrayAccessExpr);
+        addVisit(Kind.METHOD_CALL, this::visitMethodCall);
+        addVisit(Kind.LENGTH_EXPR, this::visitLengthExpr);
+        // addVisit(Kind.THIS_EXPR, this::visitThisExpr); TODO: Implement this if necessary
+        addVisit(Kind.NOT_EXPR, this::visitNotExpr);
+        addVisit(Kind.BINARY_OP, this::visitBinaryOp);
+        addVisit(Kind.ASSIGN_EXPR, this::visitAssignExpr);
+        addVisit(Kind.ARRAY_EXPR, this::visitArrayExpr);
+        addVisit(Kind.VAR_REF, this::visitVarRefExpr);
     }
 
-    // 🔍 Check binary operations
-    private Void visitBinaryOp(JmmNode binaryOp, SymbolTable table) {
-        JmmNode left = binaryOp.getChild(0);
-        JmmNode right = binaryOp.getChild(1);
+    /* VARIABLE DECLARATION SECTION */
 
-        TypeUtils TU = new TypeUtils(table);
-
-        Type leftType = TU.getExprType(left);
-        Type rightType = TU.getExprType(right);
-
-        String op = binaryOp.get("op");
-
-        // Check if both operands are of valid types
-        if (!(leftType.getName().equals(rightType.getName()))) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    binaryOp.getLine(),
-                    binaryOp.getColumn(),
-                    "Operator '" + op + "' cannot be applied to " + leftType.getName() + " and " + rightType.getName(),
-                    null
-            ));
-        }
-
-        // Check if both operands are of the same type (isArray)
-        if (leftType.isArray() != rightType.isArray()) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    binaryOp.getLine(),
-                    binaryOp.getColumn(),
-                    "Operator '" + op + "' cannot be applied to " + leftType.getName() + " and " + rightType.getName(),
-                    null
-            ));
-        }
-
+    private Void visitVarDeclStmt(JmmNode node, SymbolTable symbolTable) {
         return null;
     }
 
-    // 🔍 Check return type validity
-    private Void visitReturnStmt(JmmNode returnStmt, SymbolTable table) {
-        // Check if the return statement is inside a method
-        if (currentMethod == null) return null;
+    /* METHOD DECLARATION SECTION */
 
-        // Get the return expression and the expected return type
-        var returnExpr = returnStmt.getChild(0);
-        var expectedReturnType = table.getReturnType(currentMethod);
+    // 🔍 Check method declarations
+    private Void visitMethodDecl(JmmNode methodDecl, SymbolTable table) {
+        currentMethod = methodDecl.get("name");
 
-        // Initialize the TypeUtils class
-        TypeUtils TU = new TypeUtils(table);
-
-        // Check if the return expression is an array access
-        if (returnExpr.getKind().equals("ArrayAccessExpr")) {
-            // Get the array and index expressions
-            var arrayExpr = returnExpr.getChild(0);
-            var indexExpr = returnExpr.getChild(1);
-
-            // Check if the index expression is an integer
-            if (!indexExpr.getKind().equals("IntegerLiteral")) {
+        // Check if main method has a void return type
+        if (methodDecl.get("name").equals("main")) {
+            if (!methodDecl.getChildren().isEmpty() && methodDecl.getChild(0).getKind().equals("TypeStmt")) {
                 addReport(Report.newError(
                         Stage.SEMANTIC,
-                        returnStmt.getLine(),
-                        returnStmt.getColumn(),
-                        "Array index must be an integer.",
-                        null)
-                );
-            }
-
-            // Get the type of the array expression
-            var arrayType = TU.getExprType(arrayExpr);
-
-            // Check if the array expression is an array
-            if (!arrayType.isArray()) {
-                addReport(Report.newError(
-                        Stage.SEMANTIC,
-                        returnStmt.getLine(),
-                        returnStmt.getColumn(),
-                        "Cannot return an array access on a non-array type.",
-                        null)
-                );
-            }
-
-            // Check if the array type is the same as the expected return type
-            if (!arrayType.getName().equals(expectedReturnType.getName())) {
-                addReport(Report.newError(
-                        Stage.SEMANTIC,
-                        returnStmt.getLine(),
-                        returnStmt.getColumn(),
-                        "Cannot return an array of type '" + arrayType.getName() + "' in a method that returns '" + expectedReturnType.getName() + "'.",
+                        methodDecl.getLine(),
+                        methodDecl.getColumn(),
+                        "Main method must have a void return type.",
                         null)
                 );
             }
         } else {
-            // Check if ReturnExpr is the same type as the method return type
-            var returnType = TU.getExprType(returnExpr);
-            if (!expectedReturnType.equals(returnType)) {
-                addReport(Report.newError(
-                        Stage.SEMANTIC,
-                        returnStmt.getLine(),
-                        returnStmt.getColumn(),
-                        "Return type '" + returnType.getName() + "' does not match method return type '" + expectedReturnType.getName() + "'.",
-                        null)
-                );
-            }
-        }
-
-        return null;
-    }
-
-    // 🔍 Check assignment statements
-    private Void visitAssignStmt(JmmNode assignStmt, SymbolTable table) {
-        JmmNode varRef = assignStmt.getChild(0);
-        JmmNode assignExpr = assignStmt.getChild(1);
-
-        // Initialize the TypeUtils class
-        TypeUtils TU = new TypeUtils(table);
-
-        Type varType = TU.getExprType(varRef);
-        Type exprType = TU.getExprType(assignExpr);
-
-        // Check if the variable is the same type as the expression
-        if (!varType.equals(exprType)) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    assignStmt.getLine(),
-                    assignStmt.getColumn(),
-                    "Cannot assign a " + exprType.getName() + " to a " + varType.getName(),
-                    null)
-            );
-        }
-
-        // Check the expression for errors
-        if (exprType.isArray()) {
-            var expectedType = new Type(varType.getName(), false);
-
-            for (var child : assignExpr.getChildren()) {
-                if (!TU.getExprType(child).equals(expectedType)) {
+            // Non-void methods
+            if (methodDecl.getChild(0).getKind().equals("TypeStmt")) {
+                // Check if method has a return statement
+                if (methodDecl.getChildren().stream().noneMatch(child -> child.getKind().equals("ReturnStmt"))) {
                     addReport(Report.newError(
                             Stage.SEMANTIC,
-                            child.getLine(),
-                            child.getColumn(),
-                            "Cannot assign a " + TU.getExprType(child).getName() + " to a " + expectedType.getName(),
+                            methodDecl.getLine(),
+                            methodDecl.getColumn(),
+                            "Method must have a return statement.",
                             null)
                     );
-
-                    return null;
+                }
+            } else { // Void methods
+                // Check if method has a return statement
+                if (methodDecl.getChildren().stream().anyMatch(child -> child.getKind().equals("ReturnStmt"))) {
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            methodDecl.getLine(),
+                            methodDecl.getColumn(),
+                            "Void method cannot have a return statement.",
+                            null)
+                    );
                 }
             }
         }
@@ -180,75 +91,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         return null;
     }
 
-    // 🔍 Check method calls
-    private Void visitMethodCallExpr(JmmNode methodCall, SymbolTable table) {
-        String methodName = methodCall.get("method");
-
-        if (methodCall.getNumChildren() == 0) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    methodCall.getLine(),
-                    methodCall.getColumn(),
-                    "Invalid method call structure: missing target object for method '" + methodName + "'.",
-                    null
-            ));
-            return null;
-        }
-
-        JmmNode objectNode = methodCall.getChild(0);
-
-        TypeUtils TU = new TypeUtils(table);
-        Type targetType = TU.getVariableType(objectNode);
-
-        if (targetType == null) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    methodCall.getLine(),
-                    methodCall.getColumn(),
-                    "Cannot determine type of object in method call '" + methodName + "'.",
-                    null
-            ));
-            return null;
-        }
-
-        if (!table.getClassName().equals(targetType.getName()) && !table.getImports().contains(targetType.getName())) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    methodCall.getLine(),
-                    methodCall.getColumn(),
-                    "Method call on unknown type '" + targetType.getName() + "'.",
-                    null
-            ));
-            return null;
-        }
-
-        if (!table.getMethods().contains(methodName)) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    methodCall.getLine(),
-                    methodCall.getColumn(),
-                    "Method '" + methodName + "' does not exist in class '" + targetType.getName() + "'.",
-                    null
-            ));
-            return null;
-        }
-
-        var expectedParams = table.getParameters(methodName);
-        var actualArgs = methodCall.getChildren("Expr");
-
-        if (expectedParams.size() != actualArgs.size()) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    methodCall.getLine(),
-                    methodCall.getColumn(),
-                    "Method '" + methodName + "' expects " + expectedParams.size() + " parameters, but got " + actualArgs.size(),
-                    null
-            ));
-        }
-        System.out.println("Declared methods: " + table.getMethods());
-        return null;
-    }
-
+    /* STATEMENTS SECTION */
 
     // 🔍 Check if statements
     private Void visitIfStmt(JmmNode ifStmt, SymbolTable table) {
@@ -328,6 +171,311 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         return null;
     }
 
+    // 🔍 Check array assignments statements
+    private Void visitArrayAssign(JmmNode arrayAssignStmt, SymbolTable table) {
+        return null;
+    }
+
+    // 🔍 Check return type validity
+    private Void visitReturnStmt(JmmNode returnStmt, SymbolTable table) {
+        // Check if the return statement is inside a method
+        if (currentMethod == null) return null;
+
+        // Get the return expression and the expected return type
+        var returnExpr = returnStmt.getChild(0);
+        var expectedReturnType = table.getReturnType(currentMethod);
+
+        // Initialize the TypeUtils class
+        TypeUtils TU = new TypeUtils(table);
+
+        // Check if the return expression is an array access
+        if (returnExpr.getKind().equals("ArrayAccessExpr")) {
+            // Get the array and index expressions
+            var arrayExpr = returnExpr.getChild(0);
+            var indexExpr = returnExpr.getChild(1);
+
+            // Check if the index expression is an integer
+            if (!indexExpr.getKind().equals("IntegerLiteral")) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Array index must be an integer.",
+                        null)
+                );
+            }
+
+            // Get the type of the array expression
+            var arrayType = TU.getExprType(arrayExpr);
+
+            // Check if the array expression is an array
+            if (!arrayType.isArray()) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Cannot return an array access on a non-array type.",
+                        null)
+                );
+            }
+
+            // Check if the array type is the same as the expected return type
+            if (!arrayType.getName().equals(expectedReturnType.getName())) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Cannot return an array of type '" + arrayType.getName() + "' in a method that returns '" + expectedReturnType.getName() + "'.",
+                        null)
+                );
+            }
+        } else {
+            // Check return statement type
+            var returnType = TU.getExprType(returnExpr);
+
+            if (returnType.getName().equals("unknown")) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Cannot determine return type.",
+                        null)
+                );
+            }
+
+            if (!expectedReturnType.equals(returnType)) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Return type '" + returnType.getName() + "' does not match method return type '" + expectedReturnType.getName() + "'.",
+                        null)
+                );
+            }
+        }
+
+        return null;
+    }
+
+    /* EXPRESSIONS SECTION */
+
+    // 🔍 Check array creation expressions
+    private Void visitNewArrayExpr(JmmNode newArrayExpr, SymbolTable table) {
+        return null;
+    }
+
+    // 🔍 Check array access expressions
+    private Void visitArrayAccessExpr(JmmNode arrayAccessExpr, SymbolTable table) {
+        JmmNode varRef = arrayAccessExpr.getChild(0);
+        JmmNode indexExpr = arrayAccessExpr.getChild(1);
+
+        TypeUtils TU = new TypeUtils(table);
+        Type varType = TU.getExprType(varRef);
+        Type indexType = TU.getExprType(indexExpr);
+
+        // Check if the variable exists
+        if (varType.getName().equals("unknown")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAccessExpr.getLine(),
+                    arrayAccessExpr.getColumn(),
+                    "Variable does not exist.",
+                    null)
+            );
+        }
+
+        // Check if the variable is an array
+        if (!varType.isArray()) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAccessExpr.getLine(),
+                    arrayAccessExpr.getColumn(),
+                    "Cannot access an index on a non-array type.",
+                    null)
+            );
+        }
+
+        // Check if the index is an integer
+        if (!indexType.getName().equals("int")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAccessExpr.getLine(),
+                    arrayAccessExpr.getColumn(),
+                    "Array index must be an integer.",
+                    null)
+            );
+        }
+
+        return null;
+    }
+
+    // 🔍 Check method calls
+    private Void visitMethodCall(JmmNode methodCall, SymbolTable table) {
+        String methodName = methodCall.get("method");
+
+        if (methodCall.getNumChildren() == 0) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    methodCall.getLine(),
+                    methodCall.getColumn(),
+                    "Invalid method call structure: missing target object for method '" + methodName + "'.",
+                    null
+            ));
+            return null;
+        }
+
+        JmmNode objectNode = methodCall.getChild(0);
+
+        TypeUtils TU = new TypeUtils(table);
+        Type targetType = TU.getExprType(objectNode);
+
+        if (targetType.getName().equals("unknown")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    methodCall.getLine(),
+                    methodCall.getColumn(),
+                    "Cannot determine type of object in method call '" + methodName + "'.",
+                    null
+            ));
+            return null;
+        }
+
+        if (!table.getClassName().equals(targetType.getName()) && !table.getImports().contains(targetType.getName())) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    methodCall.getLine(),
+                    methodCall.getColumn(),
+                    "Method call on unknown type '" + targetType.getName() + "'.",
+                    null
+            ));
+            return null;
+        }
+
+        if (!table.getMethods().contains(methodName)) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    methodCall.getLine(),
+                    methodCall.getColumn(),
+                    "Method '" + methodName + "' does not exist in class '" + targetType.getName() + "'.",
+                    null
+            ));
+            return null;
+        }
+
+        var expectedParams = table.getParameters(methodName);
+        var actualArgs = methodCall.getChildren("Expr");
+
+        if (expectedParams.size() != actualArgs.size()) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    methodCall.getLine(),
+                    methodCall.getColumn(),
+                    "Method '" + methodName + "' expects " + expectedParams.size() + " parameters, but got " + actualArgs.size(),
+                    null)
+            );
+        }
+
+        return null;
+    }
+
+    // 🔍 Check length expressions
+    private Void visitLengthExpr(JmmNode lengthExpr, SymbolTable table) {
+        return null;
+    }
+
+    // 🔍 Check ! expressions
+    private Void visitNotExpr(JmmNode notExpr, SymbolTable table) {
+        return null;
+    }
+
+    // 🔍 Check binary operations
+    private Void visitBinaryOp(JmmNode binaryOp, SymbolTable table) {
+        JmmNode left = binaryOp.getChild(0);
+        JmmNode right = binaryOp.getChild(1);
+
+        TypeUtils TU = new TypeUtils(table);
+
+        Type leftType = TU.getExprType(left);
+        Type rightType = TU.getExprType(right);
+
+        String op = binaryOp.get("op");
+
+        // Check if both operands are of valid types
+        if (!(leftType.getName().equals(rightType.getName()))) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    binaryOp.getLine(),
+                    binaryOp.getColumn(),
+                    "Operator '" + op + "' cannot be applied to " + leftType.getName() + " and " + rightType.getName(),
+                    null
+            ));
+        }
+
+        // Check if both operands are of the same type (isArray)
+        if (leftType.isArray() != rightType.isArray()) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    binaryOp.getLine(),
+                    binaryOp.getColumn(),
+                    "Operator '" + op + "' cannot be applied to " + leftType.getName() + " and " + rightType.getName(),
+                    null
+            ));
+        }
+
+        return null;
+    }
+
+    // 🔍 Check assignment statements
+    private Void visitAssignExpr(JmmNode assignStmt, SymbolTable table) {
+        JmmNode varRef = assignStmt.getChild(0);
+        JmmNode assignExpr = assignStmt.getChild(1);
+
+        // Initialize the TypeUtils class
+        TypeUtils TU = new TypeUtils(table);
+
+        Type varType = TU.getExprType(varRef);
+        Type exprType = TU.getExprType(assignExpr);
+
+        // Check if the variable is the same type as the expression
+        if (!varType.equals(exprType)) {
+            if (!(exprType.getName().equals(table.getClassName()) && varType.getName().equals(table.getSuper())))
+                if (!(table.getImports().contains(exprType.getName()) && table.getImports().contains(varType.getName())))
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            assignStmt.getLine(),
+                            assignStmt.getColumn(),
+                            "Cannot assign a " + exprType.getName() + " to a " + varType.getName(),
+                            null)
+                    );
+        }
+
+        // Check the expression for errors
+        if (exprType.isArray()) {
+            var expectedType = new Type(varType.getName(), false);
+
+            for (var child : assignExpr.getChildren()) {
+                if (!TU.getExprType(child).equals(expectedType)) {
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            child.getLine(),
+                            child.getColumn(),
+                            "Cannot assign a " + TU.getExprType(child).getName() + " to a " + expectedType.getName(),
+                            null)
+                    );
+
+                    return null;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // 🔍 Check array expressions
+    private Void visitArrayExpr(JmmNode arrayStmt, SymbolTable table) {
+        return null;
+    }
+
     // 🔍 Check undeclared variables
     private Void visitVarRefExpr(JmmNode varRefExpr, SymbolTable table) {
         SpecsCheck.checkNotNull(currentMethod, () -> "Expected current method to be set");
@@ -337,7 +485,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         // Check if variable exists in local scope
         if (table.getParameters(currentMethod).stream().anyMatch(param -> param.getName().equals(varName)) ||
                 table.getLocalVariables(currentMethod).stream().anyMatch(varDecl -> varDecl.getName().equals(varName)) ||
-                    table.getFields().stream().anyMatch(field -> field.getName().equals(varName))) {
+                table.getFields().stream().anyMatch(field -> field.getName().equals(varName))) {
             return null;
         }
 
@@ -349,51 +497,6 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
                 "Variable '" + varName + "' does not exist.",
                 null)
         );
-
-        return null;
-    }
-
-    // 🔍 Check method declarations
-    private Void visitMethodDecl(JmmNode methodDecl, SymbolTable table) {
-        currentMethod = methodDecl.get("name");
-
-        // Check if main method has a void return type
-        if (methodDecl.get("name").equals("main")) {
-            if (!methodDecl.getChildren().isEmpty() && methodDecl.getChild(0).getKind().equals("TypeStmt")) {
-                addReport(Report.newError(
-                        Stage.SEMANTIC,
-                        methodDecl.getLine(),
-                        methodDecl.getColumn(),
-                        "Main method must have a void return type.",
-                        null)
-                );
-            }
-        } else {
-            // Non-void methods
-            if (methodDecl.getChild(0).getKind().equals("TypeStmt")) {
-                // Check if method has a return statement
-                if (methodDecl.getChildren().stream().noneMatch(child -> child.getKind().equals("ReturnStmt"))) {
-                    addReport(Report.newError(
-                            Stage.SEMANTIC,
-                            methodDecl.getLine(),
-                            methodDecl.getColumn(),
-                            "Method must have a return statement.",
-                            null)
-                    );
-                }
-            } else { // Void methods
-                // Check if method has a return statement
-                if (methodDecl.getChildren().stream().anyMatch(child -> child.getKind().equals("ReturnStmt"))) {
-                    addReport(Report.newError(
-                            Stage.SEMANTIC,
-                            methodDecl.getLine(),
-                            methodDecl.getColumn(),
-                            "Void method cannot have a return statement.",
-                            null)
-                    );
-                }
-            }
-        }
 
         return null;
     }

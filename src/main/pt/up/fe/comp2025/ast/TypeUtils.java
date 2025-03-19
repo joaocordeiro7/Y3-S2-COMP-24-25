@@ -37,9 +37,9 @@ public class TypeUtils {
     public Type getExprType(JmmNode expr) {
         return switch (Kind.fromString(expr.getKind())) {
             case EXPR, ARRAY_ACCESS, THIS_EXPR, ASSIGN_EXPR -> getExprType(expr.getChild(0));
-            case PAREN_EXPR, ARRAY_EXPR -> getChildOrVoid(expr);
+            case PAREN_EXPR -> getChildOrVoid(expr);
             case NEW_OBJECT -> new Type(expr.get("className"), false);
-            case NEW_ARRAY -> new Type("int", true);
+            case NEW_ARRAY, ARRAY_EXPR -> new Type("int", true);
             case VAR_REF -> getVariableType(expr);
             case BINARY_OP -> getBinaryOpType(expr);
             case METHOD_CALL -> getMethodReturnType(expr);
@@ -83,13 +83,13 @@ public class TypeUtils {
 
     // 🔍 Get method return type
     private Type getMethodReturnType(JmmNode methodCall) {
-        String methodName = methodCall.get("name");
+        String methodName = methodCall.get("method");
 
         for (String method : table.getMethods()) {
             if (method.equals(methodName)) return table.getReturnType(method);
         }
 
-        throw new RuntimeException("Unknown method: " + methodName);
+        return new Type("unknown", false);
     }
 
     // 🔍 Get child or void type
