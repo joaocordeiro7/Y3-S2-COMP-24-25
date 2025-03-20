@@ -189,7 +189,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         TypeUtils TU = new TypeUtils(table);
 
         // Check if the return expression is an array access
-        if (returnExpr.getKind().equals("ArrayAccessExpr")) {
+        if (returnExpr.getKind().equals("ArrayAccess")) {
             // Get the array and index expressions
             var arrayExpr = returnExpr.getChild(0);
             var indexExpr = returnExpr.getChild(1);
@@ -363,14 +363,23 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         }
 
         var expectedParams = table.getParameters(methodName);
-        var actualArgs = methodCall.getChildren("Expr");
+        var actualArgs = methodCall.getChildren("Expr")
+                .stream()
+                .filter(child -> !child.getKind().equals("ThisExpr"))
+                .toList();
 
-        if (expectedParams.size() != actualArgs.size()) {
+        boolean hasVarargs = !expectedParams.isEmpty() && expectedParams.get(expectedParams.size() - 1).getType().isArray();
+
+        int minArgs = hasVarargs ? expectedParams.size() - 1 : expectedParams.size();
+        int maxArgs = hasVarargs ? Integer.MAX_VALUE : expectedParams.size();
+
+        if (actualArgs.size() < minArgs || actualArgs.size() > maxArgs) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     methodCall.getLine(),
                     methodCall.getColumn(),
-                    "Method '" + methodName + "' expects " + expectedParams.size() + " parameters, but got " + actualArgs.size(),
+                    "Method '" + methodName + "' expects " + minArgs + (hasVarargs ? "+" : "") +
+                            " parameters, but got " + actualArgs.size(),
                     null)
             );
         }

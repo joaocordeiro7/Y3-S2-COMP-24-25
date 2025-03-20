@@ -284,20 +284,17 @@ public class GrammarTest {
 
     @Test
     public void testCustom2() {
-        TestUtils.parseVerbose("    class CallToUndeclaredMethod {\n" +
+        TestUtils.parseVerbose("class Varargs {\n" +
                 "\n" +
-                "        public static void main(String[] args) {\n" +
+                "    public int foo() {\n" +
+                "        int a;\n" +
+                "        a = this.varargs(10, 20, 30);\n" +
+                "        return a;\n" +
+                "    }\n" +
                 "\n" +
-                "        }\n" +
-                "\n" +
-                "        public int foo() {\n" +
-                "            CallToUndeclaredMethod a;\n" +
-                "            a = new CallToUndeclaredMethod();\n" +
-                "\n" +
-                "            a.bar();\n" +
-                "\n" +
-                "            return 0;\n" +
-                "        }\n" +
-                "    }\n");
+                "    public int varargs(int... a) {\n" +
+                "        return a[0];\n" +
+                "    }\n" +
+                "}");
     }
 }

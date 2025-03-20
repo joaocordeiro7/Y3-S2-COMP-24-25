@@ -36,7 +36,7 @@ public class TypeUtils {
      */
     public Type getExprType(JmmNode expr) {
         return switch (Kind.fromString(expr.getKind())) {
-            case EXPR, ARRAY_ACCESS, THIS_EXPR, ASSIGN_EXPR -> getExprType(expr.getChild(0));
+            case EXPR, ARRAY_ACCESS, ASSIGN_EXPR -> getExprType(expr.getChild(0));
             case PAREN_EXPR -> getChildOrVoid(expr);
             case NEW_OBJECT -> new Type(expr.get("className"), false);
             case NEW_ARRAY, ARRAY_EXPR -> new Type("int", true);
@@ -45,6 +45,8 @@ public class TypeUtils {
             case METHOD_CALL -> getMethodReturnType(expr);
             case NOT_EXPR, BOOLEAN_LITERAL -> new Type("bool", false);
             case LENGTH_EXPR, INTEGER_LITERAL -> new Type("int", false);
+            case THIS_EXPR -> new Type(table.getClassName(), false);
+            case VAR_ARGS -> new Type("int", true);
             default -> throw new RuntimeException("Unknown expression kind: " + Kind.fromString(expr.getKind()));
         };
     }
@@ -63,6 +65,19 @@ public class TypeUtils {
     public Type getVariableType(JmmNode varRef) {
         String varName = varRef.get("name");
 
+        JmmNode methodNode = varRef.getAncestor("MethodDeclaration").orElse(null);
+        if (methodNode != null) {
+            String methodName = methodNode.get("name");
+
+            for (Symbol param : table.getParameters(methodName)) {
+                if (param.getName().equals(varName)) return param.getType();
+            }
+
+            for (Symbol local : table.getLocalVariables(methodName)) {
+                if (local.getName().equals(varName)) return local.getType();
+            }
+        }
+
         for (Symbol field : table.getFields()) {
             if (field.getName().equals(varName)) return field.getType();
         }
@@ -70,10 +85,6 @@ public class TypeUtils {
         for (String method : table.getMethods()) {
             for (Symbol param : table.getParameters(method)) {
                 if (param.getName().equals(varName)) return param.getType();
-            }
-
-            for (Symbol local : table.getLocalVariables(method)) {
-                if (local.getName().equals(varName)) return local.getType();
             }
         }
 
