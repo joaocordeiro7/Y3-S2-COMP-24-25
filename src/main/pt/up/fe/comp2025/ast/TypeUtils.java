@@ -58,7 +58,7 @@ public class TypeUtils {
         if (op.equals("+") || op.equals("-") || op.equals("*") || op.equals("/"))
             return new Type("int", false);
 
-        return new Type("bool", false);
+        return new Type("boolean", false);
     }
 
     // 🔍 Get variable type
