@@ -50,6 +50,20 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
     private Void visitMethodDecl(JmmNode methodDecl, SymbolTable table) {
         currentMethod = methodDecl.get("name");
 
+        var paramList = methodDecl.getChildren("ParamDecl");
+
+        for (int i = 0; i < paramList.size() - 1; i++) {
+            if (paramList.get(i).getChild(0).getKind().equals("VarArgs")) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        paramList.get(i).getLine(),
+                        paramList.get(i).getColumn(),
+                        "Varargs parameter must be the last parameter in the method.",
+                        null)
+                );
+            }
+        }
+
         // Check if main method has a void return type
         if (methodDecl.get("name").equals("main")) {
             if (!methodDecl.getChildren().isEmpty() && methodDecl.getChild(0).getKind().equals("TypeStmt")) {
