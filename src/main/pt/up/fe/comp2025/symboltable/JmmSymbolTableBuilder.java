@@ -136,7 +136,8 @@ public class JmmSymbolTableBuilder {
         List<String> imports = new ArrayList<>();
 
         for (var importNode : root.getChildren("ImportStmt")) {
-            var importPath = String.join(".", importNode.get("packageName"));
+            var importPath = importNode.get("packageName").replace(", ", ".")
+                    .replace("[", "").replace("]", "");
             imports.add(importPath);
         }
 
