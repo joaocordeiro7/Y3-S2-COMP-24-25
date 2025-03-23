@@ -10,6 +10,8 @@ import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 
 import pt.up.fe.comp2025.ast.TypeUtils;
 
+import java.util.Objects;
+
 public class GeneralSemanticChecker extends AnalysisVisitor {
 
     private String currentMethod;
@@ -247,24 +249,26 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             // Check return statement type
             var returnType = TU.getExprType(returnExpr);
 
-            if (returnType.getName().equals("unknown")) {
-                addReport(Report.newError(
-                        Stage.SEMANTIC,
-                        returnStmt.getLine(),
-                        returnStmt.getColumn(),
-                        "Cannot determine return type.",
-                        null)
-                );
-            }
+            if (!Objects.equals(returnType.getName(), "imported")) {
+                if (returnType.getName().equals("unknown")) {
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            returnStmt.getLine(),
+                            returnStmt.getColumn(),
+                            "Cannot determine return type.",
+                            null)
+                    );
+                }
 
-            if (!expectedReturnType.equals(returnType)) {
-                addReport(Report.newError(
-                        Stage.SEMANTIC,
-                        returnStmt.getLine(),
-                        returnStmt.getColumn(),
-                        "Return type '" + returnType.getName() + "' does not match method return type '" + expectedReturnType.getName() + "'.",
-                        null)
-                );
+                if (!expectedReturnType.equals(returnType)) {
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            returnStmt.getLine(),
+                            returnStmt.getColumn(),
+                            "Return type '" + returnType.getName() + "' does not match method return type '" + expectedReturnType.getName() + "'.",
+                            null)
+                    );
+                }
             }
         }
 
@@ -366,36 +370,43 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         }
 
         if (!table.getMethods().contains(methodName)) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    methodCall.getLine(),
-                    methodCall.getColumn(),
-                    "Method '" + methodName + "' does not exist in class '" + targetType.getName() + "'.",
-                    null
-            ));
-            return null;
+            if (!table.getImports().contains(targetType.getName())) {
+                if (!(targetType.getName().equals(table.getClassName()) && table.getSuper() != null)) {
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            methodCall.getLine(),
+                            methodCall.getColumn(),
+                            "Method '" + methodName + "' does not exist in class '" + targetType.getName() + "'.",
+                            null
+                    ));
+                    return null;
+                }
+            }
         }
 
         var expectedParams = table.getParameters(methodName);
-        var actualArgs = methodCall.getChildren("Expr")
-                .stream()
-                .filter(child -> !child.getKind().equals("ThisExpr"))
-                .toList();
 
-        boolean hasVarargs = !expectedParams.isEmpty() && expectedParams.get(expectedParams.size() - 1).getType().isArray();
+        if (expectedParams != null) {
+            var actualArgs = methodCall.getChildren("Expr")
+                    .stream()
+                    .filter(child -> !child.getKind().equals("ThisExpr"))
+                    .toList();
 
-        int minArgs = hasVarargs ? expectedParams.size() - 1 : expectedParams.size();
-        int maxArgs = hasVarargs ? Integer.MAX_VALUE : expectedParams.size();
+            boolean hasVarargs = !expectedParams.isEmpty() && expectedParams.get(expectedParams.size() - 1).getType().isArray();
 
-        if (actualArgs.size() < minArgs || actualArgs.size() > maxArgs) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    methodCall.getLine(),
-                    methodCall.getColumn(),
-                    "Method '" + methodName + "' expects " + minArgs + (hasVarargs ? "+" : "") +
-                            " parameters, but got " + actualArgs.size(),
-                    null)
-            );
+            int minArgs = hasVarargs ? expectedParams.size() - 1 : expectedParams.size();
+            int maxArgs = hasVarargs ? Integer.MAX_VALUE : expectedParams.size();
+
+            if (actualArgs.size() < minArgs || actualArgs.size() > maxArgs) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        methodCall.getLine(),
+                        methodCall.getColumn(),
+                        "Method '" + methodName + "' expects " + minArgs + (hasVarargs ? "+" : "") +
+                                " parameters, but got " + actualArgs.size(),
+                        null)
+                );
+            }
         }
 
         return null;

@@ -43,7 +43,7 @@ public class TypeUtils {
             case VAR_REF -> getVariableType(expr);
             case BINARY_OP -> getBinaryOpType(expr);
             case METHOD_CALL -> getMethodReturnType(expr);
-            case NOT_EXPR, BOOLEAN_LITERAL -> new Type("bool", false);
+            case NOT_EXPR, BOOLEAN_LITERAL -> new Type("boolean", false);
             case LENGTH_EXPR, INTEGER_LITERAL -> new Type("int", false);
             case THIS_EXPR -> new Type(table.getClassName(), false);
             case VAR_ARGS -> new Type("int", true);
@@ -99,6 +99,10 @@ public class TypeUtils {
         for (String method : table.getMethods()) {
             if (method.equals(methodName)) return table.getReturnType(method);
         }
+
+        var objectType = getExprType(methodCall.getChild(0));
+
+        if (table.getImports().contains(objectType.getName())) return new Type("imported", false);
 
         return new Type("unknown", false);
     }
