@@ -284,12 +284,17 @@ public class GrammarTest {
 
     @Test
     public void testCustom2() {
-        TestUtils.parseVerbose("\n" +
-                "class Parameters{\n" +
+        TestUtils.parseVerbose("class Varargs {\n" +
                 "\n" +
-                "\tpublic int all(int a, boolean b, Parameters maf){\n" +
-                "\t\treturn 0;\n" +
-                "\t}\n" +
+                "    public int foo() {\n" +
+                "        int a;\n" +
+                "        a = this.varargs(10, 20, 30);\n" +
+                "        return a;\n" +
+                "    }\n" +
+                "\n" +
+                "    public int varargs(int... a) {\n" +
+                "        return a[0];\n" +
+                "    }\n" +
                 "}");
     }
 }
