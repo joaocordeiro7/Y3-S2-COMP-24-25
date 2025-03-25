@@ -175,5 +175,19 @@ SemanticAnalysisTest {
         System.out.println(result.getReports());
     }
 
+    /* Custom Advanced Tests */
 
+    @Test
+    public void customTest() {
+        var result = TestUtils
+                .analyse(SpecsIo.getResource("pt/up/fe/comp/cp1/custom/Custom.jmm"));
+        TestUtils.noErrors(result);
+    }
+
+    @Test
+    public void lazySortTest() {
+        var result = TestUtils
+                .analyse(SpecsIo.getResource("pt/up/fe/comp/cp1/custom/Lazysort.jmm"));
+        TestUtils.noErrors(result);
+    }
 }

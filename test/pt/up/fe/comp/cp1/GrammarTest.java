@@ -15,6 +15,7 @@ package pt.up.fe.comp.cp1;
 
 import org.junit.Test;
 import pt.up.fe.comp.TestUtils;
+import pt.up.fe.specs.util.SpecsIo;
 
 public class GrammarTest {
 
@@ -296,5 +297,17 @@ public class GrammarTest {
                 "        return a[0];\n" +
                 "    }\n" +
                 "}");
+    }
+
+    /* Custom Advanced Tests */
+
+    @Test
+    public void customTest() {
+        TestUtils.parseVerbose(SpecsIo.getResource("pt/up/fe/comp/cp1/custom/Custom.jmm"));
+    }
+
+    @Test
+    public void lazySortTest() {
+        TestUtils.parseVerbose(SpecsIo.getResource("pt/up/fe/comp/cp1/custom/Lazysort.jmm"));
     }
 }
