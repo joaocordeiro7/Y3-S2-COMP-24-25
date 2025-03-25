@@ -39,14 +39,13 @@ public class TypeUtils {
             case EXPR, ARRAY_ACCESS, ASSIGN_EXPR -> getExprType(expr.getChild(0));
             case PAREN_EXPR -> getChildOrVoid(expr);
             case NEW_OBJECT -> new Type(expr.get("className"), false);
-            case NEW_ARRAY, ARRAY_EXPR -> new Type("int", true);
             case VAR_REF -> getVariableType(expr);
             case BINARY_OP -> getBinaryOpType(expr);
             case METHOD_CALL -> getMethodReturnType(expr);
-            case NOT_EXPR, BOOLEAN_LITERAL -> new Type("boolean", false);
-            case LENGTH_EXPR, INTEGER_LITERAL -> new Type("int", false);
             case THIS_EXPR -> new Type(table.getClassName(), false);
-            case VAR_ARGS -> new Type("int", true);
+            case LENGTH_EXPR, INTEGER_LITERAL -> new Type("int", false);
+            case NEW_ARRAY, ARRAY_EXPR, VAR_ARGS -> new Type("int", true);
+            case NOT_EXPR, BOOLEAN_LITERAL -> new Type("boolean", false);
             default -> throw new RuntimeException("Unknown expression kind: " + Kind.fromString(expr.getKind()));
         };
     }
@@ -64,8 +63,8 @@ public class TypeUtils {
     // 🔍 Get variable type
     public Type getVariableType(JmmNode varRef) {
         String varName = varRef.get("name");
+        JmmNode methodNode = varRef.getAncestor("MethodDecl").orElse(null);
 
-        JmmNode methodNode = varRef.getAncestor("MethodDeclaration").orElse(null);
         if (methodNode != null) {
             String methodName = methodNode.get("name");
 
@@ -88,6 +87,12 @@ public class TypeUtils {
             }
         }
 
+        // Check if variable is a library import
+        for (String importName : table.getImports()) {
+            String className = importName.substring(importName.lastIndexOf('.') + 1);
+            if (className.equals(varName)) return new Type("imported", false);
+        }
+
         return new Type("unknown", false);
     }
 
@@ -95,7 +100,18 @@ public class TypeUtils {
     // 🔍 Get method return type
     private Type getMethodReturnType(JmmNode methodCall) {
         String methodName = methodCall.get("method");
+        JmmNode object = methodCall.getChild(0);
 
+        // Check if variable is a library import
+        if (object.getKind().equals("VarRef")) {
+            for (String importName : table.getImports()) {
+                String className = importName.substring(importName.lastIndexOf('.') + 1);
+                if (className.equals(object.get("name")))
+                    return new Type("imported", false);
+            }
+        }
+
+        // Check if method is declared in the class
         for (String method : table.getMethods()) {
             if (method.equals(methodName)) return table.getReturnType(method);
         }
@@ -103,6 +119,7 @@ public class TypeUtils {
         var objectType = getExprType(methodCall.getChild(0));
 
         if (table.getImports().contains(objectType.getName())) return new Type("imported", false);
+        if (table.getClassName().equals(objectType.getName()) && (!table.getSuper().isBlank())) return new Type("imported", false);
 
         return new Type("unknown", false);
     }
@@ -111,5 +128,13 @@ public class TypeUtils {
     private Type getChildOrVoid(JmmNode node) {
         if (node.getNumChildren() == 0) return new Type("void", false);
         return getExprType(node.getChild(0));
+    }
+
+    // 🔍 Check if variable is a reserved keyword
+    public static boolean isReservedKeyword(String varName) {
+        return switch (varName) {
+            case "this", "super", "null", "true", "false" -> true;
+            default -> false;
+        };
     }
 }
