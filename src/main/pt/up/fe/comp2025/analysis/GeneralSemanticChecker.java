@@ -30,6 +30,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         addVisit(Kind.ARRAY_ACCESS, this::visitArrayAccessExpr);
         addVisit(Kind.METHOD_CALL, this::visitMethodCall);
         addVisit(Kind.LENGTH_EXPR, this::visitLengthExpr);
+        addVisit(Kind.THIS_EXPR, this::visitThisExpr);
         addVisit(Kind.NOT_EXPR, this::visitNotExpr);
         addVisit(Kind.BINARY_OP, this::visitBinaryOp);
         addVisit(Kind.ASSIGN_EXPR, this::visitAssignExpr);
@@ -134,7 +135,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         Type conditionType = TU.getExprType(condition);
 
         // Check if condition is a boolean expression
-        if (!(conditionType.getName().equals("boolean") || conditionType.getName().equals("int"))) {
+        if (!(conditionType.getName().equals("boolean"))) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     condition.getLine(),
@@ -200,7 +201,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         }
 
         // Check if condition is a boolean expression
-        if (!(conditionType.getName().equals("boolean") || conditionType.getName().equals("int"))) {
+        if (!(conditionType.getName().equals("boolean"))) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     condition.getLine(),
@@ -448,6 +449,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             var actualArgs = methodCall.getChildren("Expr")
                     .stream()
                     .filter(child -> !child.getKind().equals("ThisExpr"))
+                    .filter(child -> !child.getKind().equals("NewObject"))
                     .toList();
 
             boolean hasVarargs = !expectedParams.isEmpty() && expectedParams.getLast().getType().isArray();
@@ -485,6 +487,44 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
                     lengthExpr.getLine(),
                     lengthExpr.getColumn(),
                     "Cannot get length of a non-array type.",
+                    null)
+            );
+        }
+
+        return null;
+    }
+
+    // 🔍 Check THIS expressions
+    private Void visitThisExpr(JmmNode thisExpr, SymbolTable table) {
+        // Check if the "THIS" expression is inside a method
+        if (currentMethod == null) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    thisExpr.getLine(),
+                    thisExpr.getColumn(),
+                    "Cannot use 'this' outside of a method.",
+                    null)
+            );
+        }
+
+        // Get parent method declaration node
+        JmmNode parentNode = thisExpr.getParent();
+        do {
+            if (parentNode.getKind().equals("MethodDeclaration") ||
+                parentNode.getKind().equals("MainMethod")) break;
+            parentNode = parentNode.getParent();
+        } while (parentNode != null);
+
+        // MethodDecl must be found
+        assert parentNode != null;
+
+        // Check if method is static
+        if (parentNode.get("isStatic").equals("true")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    thisExpr.getLine(),
+                    thisExpr.getColumn(),
+                    "Cannot use 'this' in a static method.",
                     null)
             );
         }
@@ -538,12 +578,12 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         }
 
         // Check if both operands are of the same type (isArray)
-        if (leftType.isArray() != rightType.isArray()) {
+        if (leftType.isArray() || rightType.isArray()) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     binaryOp.getLine(),
                     binaryOp.getColumn(),
-                    "Operator '" + op + "' cannot be applied to " + leftType.getName() + " and " + rightType.getName(),
+                    "Arrays cannot be used in binary operations.",
                     null
             ));
         }
