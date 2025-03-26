@@ -30,16 +30,16 @@ varDecl
     ;
 
 type
-    : baseType=('int' | 'boolean' | 'double' | 'float' | 'String' | 'void' | ID) isArray? #TypeStmt
+    : baseType=('int' | 'boolean' | 'String' | 'void' | ID) isArray? #TypeStmt
     | 'int' '...' #VarArgs
     ;
 
 isArray: '[' ']';
 
-methodDecl
-    : ('public')? returnType=type name=ID '(' (varDecl (',' varDecl)* (',' 'int' '...'? ID)?)? ')'
+methodDecl locals[boolean isPublic=false, boolean isStatic = false]
+    : ('public' {$isPublic=true;})? ('static' {$isStatic=true;})? returnType=type name=ID '(' (varDecl (',' varDecl)* (',' 'int' '...'? ID)?)? ')'
         '{' varDecl* stmt* returnStmt '}' #MethodDeclaration
-    | ('public')? 'static' 'void' name='main' '(' 'String' '[' ']'  mainArgName=ID ')'
+    | ('public' {$isPublic=true;})? ('static' {$isStatic=true;}) 'void' name='main' '(' 'String' '[' ']'  mainArgName=ID ')'
         '{' varDecl* stmt* '}' #MainMethod
     ;
 
