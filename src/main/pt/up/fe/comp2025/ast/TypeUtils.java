@@ -133,7 +133,7 @@ public class TypeUtils {
     // 🔍 Check if variable is a reserved keyword
     public static boolean isReservedKeyword(String varName) {
         return switch (varName) {
-            case "this", "super", "null", "true", "false" -> true;
+            case "class", "else", "extends", "if", "import", "int", "new", "public", "return", "static", "this", "true", "void", "while" -> true;
             default -> false;
         };
     }
