@@ -4,9 +4,35 @@ grammar Javamm;
     package pt.up.fe.comp2025;
 }
 
+// Data types tokens
+VOID : 'void';
+INT : 'int';
+BOOLEAN : 'boolean';
+STRING : 'String';
+
+// Method tokens
+RETURN : 'return';
+LENGTH : 'length';
+
+// Object Oriented tokens
+CLASS : 'class';
+EXTENDS : 'extends';
+PUBLIC : 'public';
+STATIC : 'static';
+IMPORT : 'import';
+NEW : 'new';
+THIS : 'this';
+
+// Control flow
+IF : 'if';
+ELSE : 'else';
+WHILE : 'while';
+
+// Generic tokens
 INTEGER : [0] | [1-9] [0-9]* ;
 ID : [a-zA-Z_$][a-zA-Z0-9_$]* ;
 
+// Tokens to skip
 WS : [ \t\n\r\f]+ -> skip ;
 LINE_COMMENT : '//' ~[\r\n]* -> skip;
 BLOCK_COMMENT : '/*' .*? '*/' -> skip;
@@ -16,11 +42,11 @@ program
     ;
 
 importDecl
-    : 'import' packageName+=ID ('.' packageName+=ID)* ';' #ImportStmt
+    : IMPORT packageName+=ID ('.' packageName+=ID)* ';' #ImportStmt
     ;
 
 classDecl
-    : 'class' className=ID ('extends' parentClass=ID)?
+    : CLASS className=ID (EXTENDS parentClass=ID)?
         '{' varDecl* methodDecl* '}' #ClassStmt
     ;
 
@@ -30,27 +56,27 @@ varDecl
     ;
 
 type
-    : baseType=('int' | 'boolean' | 'String' | 'void' | ID) isArray? #TypeStmt
-    | 'int' '...' #VarArgs
+    : baseType=(INT | BOOLEAN | STRING | VOID | ID) isArray? #TypeStmt
+    | INT '...' #VarArgs
     ;
 
 isArray: '[' ']';
 
 methodDecl locals[boolean isPublic=false, boolean isStatic = false]
-    : ('public' {$isPublic=true;})? ('static' {$isStatic=true;})? returnType=type name=ID '(' (varDecl (',' varDecl)* (',' 'int' '...'? ID)?)? ')'
+    : (PUBLIC {$isPublic=true;})? (STATIC {$isStatic=true;})? returnType=type name=ID '(' (varDecl (',' varDecl)* (',' INT '...'? ID)?)? ')'
         '{' varDecl* stmt* returnStmt '}' #MethodDeclaration
-    | ('public' {$isPublic=true;})? ('static' {$isStatic=true;}) 'void' name='main' '(' 'String' '[' ']'  mainArgName=ID ')'
+    | (PUBLIC {$isPublic=true;})? (STATIC {$isStatic=true;}) VOID name='main' '(' STRING '[' ']'  mainArgName=ID ')'
         '{' varDecl* stmt* '}' #MainMethod
     ;
 
 returnStmt
-    : 'return' expr? ';'
+    : RETURN expr? ';'
     ;
 
 stmt
     : '{' stmt* '}' #BlockStmt
-    | 'if' '(' expr ')' stmt ('else' ('if' '(' expr ')' stmt | stmt))? #IfStmt
-    | 'while' '(' condition=expr ')' block=stmt #WhileStmt
+    | IF '(' expr ')' stmt (ELSE (IF '(' expr ')' stmt | stmt))? #IfStmt
+    | WHILE '(' condition=expr ')' block=stmt #WhileStmt
     | array=ID '[' index=expr ']' '=' value=expr ';' #ArrayAssign
     | returnStmt #Return
     | expr ';' #ExprStmt
@@ -58,12 +84,12 @@ stmt
 
 expr
     : '(' expr ')' #ParenExpr
-    | 'new' 'int' '[' arraySize=expr ']' #NewArray
-    | 'new' className=ID '(' ')' #NewObject
+    | NEW INT '[' arraySize=expr ']' #NewArray
+    | NEW className=ID '(' ')' #NewObject
     | array=expr '[' index=expr ']' #ArrayAccess
     | obj=expr '.' method=ID '(' (expr (',' expr)*)? ')' #MethodCall
-    | array=expr '.' 'length' #LengthExpr
-    | 'this' #ThisExpr
+    | array=expr '.' LENGTH #LengthExpr
+    | THIS #ThisExpr
     | '!' expr #NotExpr
     | left=expr op=('*' | '/') right=expr #BinaryOp
     | left=expr op=('+' | '-') right=expr #BinaryOp
