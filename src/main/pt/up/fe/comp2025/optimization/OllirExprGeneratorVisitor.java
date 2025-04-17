@@ -35,10 +35,47 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         addVisit(VAR_REF, this::visitVarRef);
         addVisit(BINARY_OP, this::visitBinExpr);
         addVisit(INTEGER_LITERAL, this::visitInteger);
+        addVisit(METHOD_CALL, this::visitMethodCall);
+        addVisit(NEW_ARRAY, this::visitNewArray);
 
-//        setDefaultVisit(this::defaultVisit);
+        setDefaultVisit(this::defaultVisit);
     }
 
+    private OllirExprResult visitNewArray(JmmNode node, Void unused) {
+        var expr = visit(node.getChild(0));
+        String temp = ollirTypes.nextTemp();
+        String arrayType = ".array.i32";
+
+        StringBuilder computation = new StringBuilder();
+        computation.append(expr.getComputation());
+        computation.append(temp).append(arrayType)
+                .append(" :=.array.i32 new(array, ")
+                .append(expr.getCode())
+                .append(").array.i32;\n");
+
+        return new OllirExprResult(temp + arrayType, computation);
+    }
+
+    private OllirExprResult visitMethodCall(JmmNode node, Void unused) {
+        var methodName = node.get("method");
+        var args = node.getChildren("Expr");
+        var argsCode = new StringBuilder();
+
+        for (int i = 0; i < args.size(); i++) {
+            var argResult = visit(args.get(i));
+            argsCode.append(argResult.getCode());
+            if (i < args.size() - 1) argsCode.append(", ");
+        }
+
+        String className = "this";
+        if (node.getChild(0).getKind().equals("VarRef")) {
+            className = node.getChild(0).get("name");
+        }
+
+        String callCode = "invokestatic(" + className + ", \"" + methodName + "\", " + argsCode + ").V";
+
+        return new OllirExprResult(callCode);
+    }
 
     private OllirExprResult visitInteger(JmmNode node, Void unused) {
         var intType = new Type("int", false);

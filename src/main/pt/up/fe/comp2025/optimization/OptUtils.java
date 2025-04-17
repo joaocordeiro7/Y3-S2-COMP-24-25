@@ -53,7 +53,7 @@ public class OptUtils {
             default -> type.getName();
         };
 
-        return "." + baseType + (type.isArray() ? "[]" : "");
+        return (type.isArray() ? ".array." : ".") + baseType;
     }
 
 }
