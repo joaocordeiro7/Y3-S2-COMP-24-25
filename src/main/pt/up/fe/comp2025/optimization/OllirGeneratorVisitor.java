@@ -48,10 +48,20 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(PARAM_DECL, this::visitParam);
         addVisit(RETURN_STMT, this::visitReturn);
         addVisit(ASSIGN_EXPR, this::visitAssignStmt);
+        addVisit(MAIN_METHOD, this::visitMainMethod);
 
-//        setDefaultVisit(this::defaultVisit);
+        setDefaultVisit(this::defaultVisit);
     }
 
+    private String visitMainMethod(JmmNode node, Void unused) {
+        StringBuilder code = new StringBuilder(".method public static main(args.array.String).V");
+        code.append(L_BRACKET);
+
+        // build local vars
+        // build body
+        code.append(R_BRACKET);
+        return code.toString();
+    }
 
     private String visitAssignStmt(JmmNode node, Void unused) {
 
@@ -86,15 +96,12 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
 
     private String visitReturn(JmmNode node, Void unused) {
-        // TODO: Hardcoded for int type, needs to be expanded
-        Type retType = new Type("int", false);
-
-
         StringBuilder code = new StringBuilder();
-
 
         var expr = node.getNumChildren() > 0 ? exprVisitor.visit(node.getChild(0)) : OllirExprResult.EMPTY;
 
+        String methodName = node.getAncestor("MethodDeclaration").get().get("name");
+        Type retType = table.getReturnType(methodName);
 
         code.append(expr.getComputation());
         code.append("ret");
@@ -135,23 +142,26 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append(name);
 
         // params
-        // TODO: Hardcoded for a single parameter, needs to be expanded
-        var paramsCode = visit(node.getChild(1));
-        code.append("(" + paramsCode + ")");
+        var paramNodes = node.getChildren(PARAM_DECL);
+        var paramsCode = paramNodes.stream()
+                .map(this::visit)
+                .collect(Collectors.joining(", "));
+
+        code.append("(").append(paramsCode).append(")");
 
         // type
-        // TODO: Hardcoded for int, needs to be expanded
-        var retType = ".i32";
+        var returnType = table.getReturnType(node.get("name"));
+        var retType = ollirTypes.toOllirType(returnType);
         code.append(retType);
         code.append(L_BRACKET);
 
-
         // rest of its children stmts
-        var stmtsCode = node.getChildren(STMT).stream()
-                .map(this::visit)
-                .collect(Collectors.joining("\n   ", "   ", ""));
+        for (var child : node.getChildren()) {
+            if (!child.getKind().equals("ParamDecl") && !child.getKind().equals("TypeStmt")) {
+                code.append("   ").append(visit(child));
+            }
+        }
 
-        code.append(stmtsCode);
         code.append(R_BRACKET);
         code.append(NL);
 
@@ -165,6 +175,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         code.append(NL);
         code.append(table.getClassName());
+
+        if (table.getSuper() != null && !table.getSuper().isEmpty()) {
+            code.append(" extends ").append(table.getSuper());
+        }
         
         code.append(L_BRACKET);
         code.append(NL);

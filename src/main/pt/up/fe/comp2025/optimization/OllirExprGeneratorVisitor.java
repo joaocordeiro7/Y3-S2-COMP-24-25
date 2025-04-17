@@ -43,7 +43,7 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
     private OllirExprResult visitInteger(JmmNode node, Void unused) {
         var intType = new Type("int", false);
         String ollirIntType = ollirTypes.toOllirType(intType);
-        String code = node.get("value") + ollirIntType;
+        String code = node.get("intValue") + ollirIntType;
         return new OllirExprResult(code);
     }
 
