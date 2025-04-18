@@ -6,6 +6,7 @@ import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp2025.symboltable.JmmSymbolTable;
 
+import java.util.List;
 
 /**
  * Utility methods regarding types.
@@ -136,5 +137,36 @@ public class TypeUtils {
             case "class", "else", "extends", "if", "import", "int", "new", "public", "return", "static", "this", "true", "void", "while" -> true;
             default -> false;
         };
+    }
+
+    // 🔍 Build a method's signature from its AST node
+    public static String getMethodSignature(JmmNode methodNode) {
+        String methodName = methodNode.get("name");
+
+        StringBuilder signatureBuilder = new StringBuilder(methodName).append("(");
+
+        boolean firstParam = true;
+        for (JmmNode paramNode : methodNode.getChildren("ParamDecl")) {
+            if (!firstParam) signatureBuilder.append(",");
+
+            JmmNode typeNode = paramNode.getChild(0);
+
+            if (typeNode.getKind().equals("VarArgs")) {
+                signatureBuilder.append("int...");
+                continue;
+            }
+
+            String paramType = typeNode.get("baseType");
+            boolean isArray = typeNode.getChildren().stream().anyMatch(child -> child.getKind().equals("IsArray"));
+            if (isArray) paramType += "[]";
+
+            signatureBuilder.append(paramType);
+
+            firstParam = false;
+        }
+
+        signatureBuilder.append(")");
+
+        return signatureBuilder.toString();
     }
 }
