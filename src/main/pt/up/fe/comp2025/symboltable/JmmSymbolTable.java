@@ -11,28 +11,28 @@ public class JmmSymbolTable extends AJmmSymbolTable {
     private final String parentClass;
     private final List<Symbol> fields;
     private final List<String> methods;
+    private final List<String> imports;
     private final Map<String, Type> returnTypes;
     private final Map<String, List<Symbol>> params;
     private final Map<String, List<Symbol>> locals;
-    private final List<String> imports;
 
     public JmmSymbolTable(String className,
                           String parentClass,
                           List<Symbol> fields,
                           List<String> methods,
+                          List<String> imports,
                           Map<String, Type> returnTypes,
                           Map<String, List<Symbol>> params,
-                          Map<String, List<Symbol>> locals,
-                          List<String> imports) {
+                          Map<String, List<Symbol>> locals) {
 
         this.className = className;
         this.parentClass = parentClass;
         this.fields = fields;
         this.methods = methods;
+        this.imports = imports;
         this.returnTypes = returnTypes;
         this.params = params;
         this.locals = locals;
-        this.imports = imports;
     }
 
     @Override
@@ -62,8 +62,6 @@ public class JmmSymbolTable extends AJmmSymbolTable {
 
     @Override
     public Type getReturnType(String methodSignature) {
-        if (methodSignature.equals("main"))
-            return new Type("void", false);
         return returnTypes.get(methodSignature);
     }
 
