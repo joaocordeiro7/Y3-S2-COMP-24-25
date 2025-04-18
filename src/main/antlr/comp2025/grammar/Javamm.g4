@@ -63,7 +63,7 @@ type locals[boolean isArray=false]
     ;
 
 methodDecl locals[boolean isPublic=false, boolean isStatic = false]
-    : (PUBLIC {$isPublic=true;}) (STATIC {$isStatic=true;}) VOID name='main' '(' STRING '[' ']'  mainArgName=ID ')'
+    : (PUBLIC {$isPublic=true;})? (STATIC {$isStatic=true;}) VOID name='main' '(' STRING '[' ']'  mainArgName=ID ')'
         '{' (varDecl | stmt)* returnStmt? '}' #MainMethod
     | (PUBLIC {$isPublic=true;} | PRIVATE)? (STATIC {$isStatic=true;})? VOID name=ID '(' (varDecl (',' varDecl)* (',' INT '...'? ID)?)? ')'
         '{' (varDecl | stmt)* returnStmt? '}' #VoidMethod
