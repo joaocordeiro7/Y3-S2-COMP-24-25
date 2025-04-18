@@ -43,12 +43,16 @@ program
     ;
 
 importDecl
-    : IMPORT packageName+=ID ('.' packageName+=ID)* ';' #ImportStmt
+    : IMPORT packageName+=ID ('.' packageName+=ID)* ';'
     ;
 
 classDecl
     : CLASS className=ID (EXTENDS parentClass=ID)?
-        '{' (varDecl | methodDecl)* '}' #ClassStmt
+        '{' (varDecl | methodDecl)* '}'
+    ;
+
+returnStmt
+    : RETURN expr? ';'
     ;
 
 paramDecl
@@ -63,10 +67,6 @@ varDecl
 type locals[boolean isArray=false]
     : baseType=(INT | BOOLEAN | STRING | VOID | ID) ('[' ']' {$isArray=true;})? #TypeStmt
     | INT '...' #VarArgs
-    ;
-
-returnStmt
-    : RETURN expr? ';'
     ;
 
 methodDecl locals[boolean isPublic=false, boolean isStatic = false]
@@ -90,7 +90,7 @@ stmt
 expr
     : '(' expr ')' #ParenExpr
     | NEW INT '[' arraySize=expr ']' #NewArray
-    | NEW className=ID '(' ')' #NewObject
+    | NEW className=ID '(' (expr (',' expr)*)? ')' #NewObject
     | array=expr '[' index=expr ']' #ArrayAccess
     | obj=expr '.' method=ID '(' (expr (',' expr)*)? ')' #MethodCall
     | array=expr '.' LENGTH #LengthExpr
