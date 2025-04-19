@@ -41,8 +41,8 @@ public enum Kind {
     IF_STMT,
     WHILE_STMT,
     ARRAY_ASSIGN,
-    VARIABLE_DECL,
-    RETURN,
+    BLOCK_VAR_DECL,
+    BLOCK_RETURN,
     EXPR_STMT,
     // Expressions
     EXPR,
