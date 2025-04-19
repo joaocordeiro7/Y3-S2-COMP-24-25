@@ -82,6 +82,7 @@ stmt
     | IF '(' expr ')' stmt (ELSE (IF '(' expr ')' stmt | stmt))? #IfStmt
     | WHILE '(' condition=expr ')' block=stmt #WhileStmt
     | array=ID '[' index=expr ']' '=' value=expr ';' #ArrayAssign
+    | varDecl #VariableDecl
     | returnStmt #Return
     | expr ';' #ExprStmt
     ;
