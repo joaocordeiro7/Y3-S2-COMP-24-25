@@ -61,6 +61,13 @@ public class JmmSymbolTableBuilder {
                         fieldNode.getLine(),
                         fieldNode.getColumn(),
                         "Duplicate field detected: '" + fieldName + "'."));
+            } else if (fieldNode.getChildren(VAR_ARGS).stream().findFirst().isPresent()) {
+                reports.add(new Report(
+                        ReportType.ERROR,
+                        Stage.SEMANTIC,
+                        fieldNode.getLine(),
+                        fieldNode.getColumn(),
+                        "VarArgs are not allowed in fields. Found: '" + fieldName + "'."));
             } else {
                 JmmNode fieldTypeNode = fieldNode.getChildren(TYPE_STMT).stream().findFirst().orElseThrow();
                 Type fieldType = TypeUtils.convertType(fieldTypeNode);
@@ -81,6 +88,15 @@ public class JmmSymbolTableBuilder {
             if (methodNode.getKind().equals("MainMethod") || methodNode.getKind().equals("VoidMethod")) {
                 returnsTable.put(methodSignature, new Type("void", false));
                 continue;
+            }
+
+            if (methodNode.getChildren(VAR_ARGS).stream().findFirst().isPresent()) {
+                reports.add(new Report(
+                        ReportType.ERROR,
+                        Stage.SEMANTIC,
+                        methodNode.getLine(),
+                        methodNode.getColumn(),
+                        "VarArgs are not allowed in return statements. Found in: '" + methodNode.get("name") + "'."));
             }
 
             JmmNode returnTypeNode = methodNode.getChildren(TYPE_STMT).stream().findFirst().orElseThrow();
@@ -142,6 +158,13 @@ public class JmmSymbolTableBuilder {
                             localNode.getLine(),
                             localNode.getColumn(),
                             "Duplicate local variable detected: '" + localName + "'."));
+                } else if (localNode.getChildren(VAR_ARGS).stream().findFirst().isPresent()) {
+                    reports.add(new Report(
+                            ReportType.ERROR,
+                            Stage.SEMANTIC,
+                            localNode.getLine(),
+                            localNode.getColumn(),
+                            "VarArgs are not allowed as local variables. Found in: '" + localName + "'."));
                 } else {
                     JmmNode localTypeNode = localNode.getChildren(TYPE_STMT).stream().findFirst().orElseThrow();
                     Type localType = TypeUtils.convertType(localTypeNode);
