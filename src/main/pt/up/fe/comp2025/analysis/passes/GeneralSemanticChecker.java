@@ -1,5 +1,6 @@
-package pt.up.fe.comp2025.analysis;
+package pt.up.fe.comp2025.analysis.passes;
 
+import pt.up.fe.comp2025.analysis.AnalysisVisitor;
 import pt.up.fe.comp2025.ast.Kind;
 import pt.up.fe.specs.util.SpecsCheck;
 import pt.up.fe.comp.jmm.ast.JmmNode;
@@ -65,7 +66,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
     // 🔍 Check method declarations
     private Void visitMethodDecl(JmmNode methodDecl, SymbolTable table) {
         // Set the current method
-        currentMethod = methodDecl.get("name");
+        currentMethod = TypeUtils.getMethodSignature(methodDecl);
 
         // Get the method parameters
         var paramList = methodDecl.getChildren("ParamDecl");
@@ -302,7 +303,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         JmmNode parentNode = newArrayExpr.getParent();
 
         // Check context of array creation
-        if (!parentNode.getKind().equals("AssignExpr")) {
+        if (!parentNode.getKind().equals("AssignExpr") && !parentNode.getKind().equals("AssignStmt")) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     newArrayExpr.getLine(),
@@ -407,6 +408,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         TypeUtils TU = new TypeUtils(table);
 
         Type targetType = TU.getExprType(methodCall.getChild(0));
+        String methodSignature = TU.findMethodSignature(methodCall);
 
         // Assume imported assets are error free
         if (targetType.getName().equals("imported")) return null;
@@ -423,7 +425,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         }
 
         // Check if method is declared in the class
-        if (!table.getMethods().contains(methodName)) {
+        if (methodSignature == null) {
             // Check if method is declared in the superclass
             if (!(targetType.getName().equals(table.getClassName()) && table.getSuper() != null)) {
                 // Check if method object is imported
@@ -444,7 +446,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
         /* VarArgs Check Logic */
 
-        var expectedParams = table.getParameters(methodName);
+        var expectedParams = table.getParameters(methodSignature);
 
         if (expectedParams != null) {
             var actualArgs = methodCall.getChildren("Expr")
@@ -566,6 +568,9 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         Type rightType = TU.getExprType(right);
 
         String op = binaryOp.get("op");
+
+        // Check if operands are of valid types
+        if (leftType.getName().equals("unknown") || rightType.getName().equals("unknown")) return null;
 
         // Check if both operands are of valid types
         if (!(leftType.getName().equals(rightType.getName()))) {
