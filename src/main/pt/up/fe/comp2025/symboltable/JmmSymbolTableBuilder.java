@@ -40,7 +40,7 @@ public class JmmSymbolTableBuilder {
         var methods = buildMethods(classDecl);
 
         // Fetch method parameters, locals and return types
-        var params = buildParams(classDecl);
+        var params = buildParams(classDecl, fields);
         var locals = buildLocals(classDecl, fields, params);
         var returnTypes = buildReturnTypes(classDecl);
 
@@ -109,8 +109,12 @@ public class JmmSymbolTableBuilder {
     }
 
     // 🔍 Fetch all parameters from the AST
-    private Map<String, List<Symbol>> buildParams(JmmNode classDecl) {
+    private Map<String, List<Symbol>> buildParams(JmmNode classDecl, List<Symbol> fields) {
         Map<String, List<Symbol>> paramsTable = new HashMap<>();
+
+        Set<String> classFields = new HashSet<>();
+        for (Symbol field : fields)
+            classFields.add(field.getName());
 
         for (JmmNode methodNode : classDecl.getChildren(METHOD_DECL)) {
             String methodSignature = TypeUtils.getMethodSignature(methodNode);
@@ -120,6 +124,14 @@ public class JmmSymbolTableBuilder {
 
             for (JmmNode paramNode : methodNode.getChildren(PARAM_DECL)) {
                 String paramName = paramNode.get("name");
+                if (classFields.contains(paramName)) {
+                    reports.add(new Report(
+                            ReportType.WARNING,
+                            Stage.SEMANTIC,
+                            paramNode.getLine(),
+                            paramNode.getColumn(),
+                            "Parameter shadows field: '" + paramName + "'."));
+                }
                 if (!seenParams.add(paramName)) {
                     reports.add(new Report(
                             ReportType.ERROR,
