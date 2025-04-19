@@ -31,6 +31,9 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private final OllirExprGeneratorVisitor exprVisitor;
 
+    private int ifCounter = 0;
+    private int whileCounter = 0;
+
     public OllirGeneratorVisitor(SymbolTable table) {
         this.table = table;
         this.types = new TypeUtils(table);
@@ -48,10 +51,115 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(PARAM_DECL, this::visitParam);
         addVisit(RETURN_STMT, this::visitReturn);
         addVisit(ASSIGN_EXPR, this::visitAssignStmt);
+        addVisit(MAIN_METHOD, this::visitMainMethod);
+        addVisit(EXPR_STMT, this::visitExprStmt);
+        addVisit(IF_STMT, this::visitIfStmt);
+        addVisit(WHILE_STMT, this::visitWhileStmt);
 
-//        setDefaultVisit(this::defaultVisit);
+        setDefaultVisit(this::defaultVisit);
     }
 
+    private String visitWhileStmt(JmmNode node, Void unused) {
+        StringBuilder code = new StringBuilder();
+
+        var condition = exprVisitor.visit(node.getChild(0));
+        var body = node.getChild(1);
+
+        String whileLabel = "while" + whileCounter;
+        String endLabel = "endif" + whileCounter;
+        whileCounter++;
+
+        // while start
+        code.append(whileLabel).append(":\n");
+
+        // condition evaluation
+        code.append(condition.getComputation());
+
+        String tmpVar = ollirTypes.nextTemp("tmp");
+        String boolType = ".bool";
+        code.append(tmpVar).append(boolType).append(" :=.bool ").append(condition.getCode()).append(";\n");
+
+        // jump if condition fails
+        code.append("if (!.bool ").append(tmpVar).append(boolType).append(") goto ").append(endLabel).append(";\n");
+
+        // body
+        code.append(visit(body)); // visits the BlockStmt
+
+        // loop again
+        code.append("goto ").append(whileLabel).append(";\n");
+
+        // loop end
+        code.append(endLabel).append(":\n");
+
+        return code.toString();
+    }
+
+
+    private String visitIfStmt(JmmNode node, Void unused) {
+        StringBuilder code = new StringBuilder();
+
+        var conditionNode = node.getChild(0);
+        var thenStmt = node.getChild(1);
+        var elseStmt = node.getChild(2);
+
+        var cond = exprVisitor.visit(conditionNode);
+
+        String thenLabel = "then" + ifCounter;
+        String endLabel = "endif" + ifCounter;
+        ifCounter++;
+
+        String tmpVar = ollirTypes.nextTemp("tmp");
+        String boolType = ".bool";
+
+        // evaluate condition
+        code.append(cond.getComputation());
+        code.append(tmpVar).append(boolType).append(" :=.bool ").append(cond.getCode()).append(";\n");
+
+        // if check
+        code.append("if (").append(tmpVar).append(boolType).append(") goto ").append(thenLabel).append(";\n");
+
+        // else body
+        if (elseStmt.getNumChildren() == 1 && elseStmt.getChild(0).getKind().equals("IfStmt")) {
+            code.append(visitIfStmt(elseStmt.getChild(0), unused));
+        } else {
+            code.append(visit(elseStmt));
+        }
+
+        // goto endif
+        code.append("goto ").append(endLabel).append(";\n");
+
+        // then body
+        code.append(thenLabel).append(":\n");
+        code.append(visit(thenStmt));
+
+        // 6. end label
+        code.append(endLabel).append(":\n");
+
+        return code.toString();
+    }
+
+    private String visitExprStmt(JmmNode node, Void unused) {
+        JmmNode expr = node.getChild(0);
+
+        return switch (expr.getKind()) {
+            case "AssignExpr" -> visitAssignStmt(expr, null);
+            default -> {
+                var exprResult = exprVisitor.visit(expr);
+                yield exprResult.getComputation() + exprResult.getCode() + ";\n";
+            }
+        };
+    }
+
+
+    private String visitMainMethod(JmmNode node, Void unused) {
+        StringBuilder code = new StringBuilder(".method public static main(args.array.String).V");
+        code.append(L_BRACKET);
+
+        // build local vars
+        // build body
+        code.append(R_BRACKET);
+        return code.toString();
+    }
 
     private String visitAssignStmt(JmmNode node, Void unused) {
 
@@ -86,15 +194,12 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
 
     private String visitReturn(JmmNode node, Void unused) {
-        // TODO: Hardcoded for int type, needs to be expanded
-        Type retType = new Type("int", false);
-
-
         StringBuilder code = new StringBuilder();
-
 
         var expr = node.getNumChildren() > 0 ? exprVisitor.visit(node.getChild(0)) : OllirExprResult.EMPTY;
 
+        String methodName = node.getAncestor("MethodDeclaration").get().get("name");
+        Type retType = table.getReturnType(methodName);
 
         code.append(expr.getComputation());
         code.append("ret");
@@ -135,23 +240,29 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append(name);
 
         // params
-        // TODO: Hardcoded for a single parameter, needs to be expanded
-        var paramsCode = visit(node.getChild(1));
-        code.append("(" + paramsCode + ")");
+        var paramNodes = node.getChildren(PARAM_DECL);
+        var paramsCode = paramNodes.stream()
+                .map(this::visit)
+                .collect(Collectors.joining(", "));
+
+        code.append("(").append(paramsCode).append(")");
 
         // type
-        // TODO: Hardcoded for int, needs to be expanded
-        var retType = ".i32";
+        var returnType = table.getReturnType(node.get("name"));
+        var retType = ollirTypes.toOllirType(returnType);
         code.append(retType);
         code.append(L_BRACKET);
 
-
         // rest of its children stmts
-        var stmtsCode = node.getChildren(STMT).stream()
-                .map(this::visit)
-                .collect(Collectors.joining("\n   ", "   ", ""));
+        for (var child : node.getChildren()) {
+            if (!child.getKind().equals("ParamDecl") &&
+                    !child.getKind().equals("TypeStmt") &&
+                    !child.getKind().equals("VarDeclStmt")) {
 
-        code.append(stmtsCode);
+                code.append("   ").append(visit(child));
+            }
+        }
+
         code.append(R_BRACKET);
         code.append(NL);
 
@@ -165,6 +276,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         code.append(NL);
         code.append(table.getClassName());
+
+        if (table.getSuper() != null && !table.getSuper().isEmpty()) {
+            code.append(" extends ").append(table.getSuper());
+        }
         
         code.append(L_BRACKET);
         code.append(NL);
