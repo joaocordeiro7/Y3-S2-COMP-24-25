@@ -41,7 +41,7 @@ public class JmmSymbolTableBuilder {
 
         // Fetch method parameters, locals and return types
         var params = buildParams(classDecl);
-        var locals = buildLocals(classDecl);
+        var locals = buildLocals(classDecl, fields, params);
         var returnTypes = buildReturnTypes(classDecl);
 
         return new JmmSymbolTable(className, parentClass, fields, methods, imports, returnTypes, params, locals);
@@ -96,7 +96,7 @@ public class JmmSymbolTableBuilder {
                         Stage.SEMANTIC,
                         methodNode.getLine(),
                         methodNode.getColumn(),
-                        "VarArgs are not allowed in return statements. Found in: '" + methodNode.get("name") + "'."));
+                        "VarArgs are not allowed as return types. Found in: '" + methodNode.get("name") + "'."));
                 continue;
             }
 
@@ -141,13 +141,20 @@ public class JmmSymbolTableBuilder {
     }
 
     // 🔍 Fetch all local variables from the AST
-    private Map<String, List<Symbol>> buildLocals(JmmNode classDecl) {
+    private Map<String, List<Symbol>> buildLocals(JmmNode classDecl, List<Symbol> fields, Map<String, List<Symbol>> params) {
         Map<String, List<Symbol>> localsTable = new HashMap<>();
+
+        Set<String> seenVariables = new HashSet<>();
+        for (Symbol field : fields)
+            seenVariables.add(field.getName());
 
         for (JmmNode methodNode : classDecl.getChildren(METHOD_DECL)) {
             String methodSignature = TypeUtils.getMethodSignature(methodNode);
 
-            Set<String> seenLocals = new HashSet<>();
+            for (Symbol param : params.get(methodSignature))
+                seenVariables.add(param.getName());
+
+            Set<String> seenLocals = new HashSet<>(seenVariables);
             List<Symbol> uniqueLocalsList = new ArrayList<>();
 
             for (JmmNode localNode : methodNode.getChildren(VAR_DECL)) {
@@ -182,7 +189,7 @@ public class JmmSymbolTableBuilder {
     // 🔍 Fetch all methods from the AST
     private List<String> buildMethods(JmmNode classDecl) {
         Set<String> seenSignatures = new HashSet<>();
-        List<String> methodNamesList = new ArrayList<>();
+        List<String> uniqueMethodsList = new ArrayList<>();
 
         for (JmmNode methodNode : classDecl.getChildren(METHOD_DECL)) {
             String methodSignature = TypeUtils.getMethodSignature(methodNode);
@@ -194,11 +201,11 @@ public class JmmSymbolTableBuilder {
                         methodNode.getColumn(),
                         "Duplicate method detected: '" + methodNode.get("name") + "'."));
             } else {
-                methodNamesList.add(methodSignature);
+                uniqueMethodsList.add(methodSignature);
             }
         }
 
-        return methodNamesList;
+        return uniqueMethodsList;
     }
 
     // 🔍 Fetch all imports from the AST
