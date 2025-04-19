@@ -128,8 +128,7 @@ public class JmmSymbolTableBuilder {
                             paramNode.getColumn(),
                             "Duplicate parameter detected: '" + paramName + "'."));
                 } else {
-                    JmmNode paramTypeNode = paramNode.getChildren(TYPE_STMT).stream().findFirst()
-                            .orElse(paramNode.getChildren(VAR_ARGS).stream().findFirst().orElseThrow());
+                    JmmNode paramTypeNode = paramNode.getChild(0);
                     Type paramType = TypeUtils.convertType(paramTypeNode);
                     uniqueParamsList.add(new Symbol(paramType, paramName));
                 }
