@@ -255,48 +255,50 @@ public class GrammarTest {
 
     @Test
     public void testCustom1() {
-        TestUtils.parseVerbose("class MethodsAndFields{\n" +
-                "\tint field1;\n" +
-                "\tboolean field2;\n" +
-                "\tMethodsAndFields field3;\n" +
-                "\t\n" +
-                "\tpublic int getField1(){\n" +
-                "\t\treturn field1;\n" +
-                "\t}\n" +
-                "\t\n" +
-                "\tpublic boolean getField2(){\n" +
-                "\t\treturn field2;\n" +
-                "\t}\n" +
-                "\t\n" +
-                "\tpublic MethodsAndFields getField3(){\n" +
-                "\t\treturn field3;\n" +
-                "\t}\n" +
-                "\t\n" +
-                "\tpublic int[] all(int a, boolean b, MethodsAndFields maf){\n" +
-                "\t\tint[] c;\n" +
-                "\t\treturn c;\n" +
-                "\t}\n" +
-                "\t\n" +
-                "\tpublic static void main(String[] args){\n" +
-                "\t\t\n" +
-                "\t}\n" +
-                "}");
+        TestUtils.parseVerbose("""
+                class MethodsAndFields{
+                \tint field1;
+                \tboolean field2;
+                \tMethodsAndFields field3;
+                \t
+                \tpublic int getField1(){
+                \t\treturn field1;
+                \t}
+                \t
+                \tpublic boolean getField2(){
+                \t\treturn field2;
+                \t}
+                \t
+                \tpublic MethodsAndFields getField3(){
+                \t\treturn field3;
+                \t}
+                \t
+                \tpublic int[] all(int a, boolean b, MethodsAndFields maf){
+                \t\tint[] c;
+                \t\treturn c;
+                \t}
+                \t
+                \tpublic static void main(String[] args){
+                \t\t
+                \t}
+                }""");
     }
 
     @Test
     public void testCustom2() {
-        TestUtils.parseVerbose("class Varargs {\n" +
-                "\n" +
-                "    public int foo() {\n" +
-                "        int a;\n" +
-                "        a = this.varargs(10, 20, 30);\n" +
-                "        return a;\n" +
-                "    }\n" +
-                "\n" +
-                "    public int varargs(int... a) {\n" +
-                "        return a[0];\n" +
-                "    }\n" +
-                "}");
+        TestUtils.parseVerbose("""
+                class Varargs {
+                
+                    public int foo() {
+                        int a;
+                        a = this.varargs(10, 20, 30);
+                        return a;
+                    }
+                
+                    public int varargs(int... a) {
+                        return a[0];
+                    }
+                }""");
     }
 
     /* Custom Advanced Tests */
