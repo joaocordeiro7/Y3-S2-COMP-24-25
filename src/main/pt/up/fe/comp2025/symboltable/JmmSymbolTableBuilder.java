@@ -97,6 +97,7 @@ public class JmmSymbolTableBuilder {
                         methodNode.getLine(),
                         methodNode.getColumn(),
                         "VarArgs are not allowed in return statements. Found in: '" + methodNode.get("name") + "'."));
+                continue;
             }
 
             JmmNode returnTypeNode = methodNode.getChildren(TYPE_STMT).stream().findFirst().orElseThrow();
