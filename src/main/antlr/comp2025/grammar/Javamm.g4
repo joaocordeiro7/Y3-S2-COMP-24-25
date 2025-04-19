@@ -47,8 +47,7 @@ importDecl
     ;
 
 classDecl
-    : CLASS className=ID (EXTENDS parentClass=ID)?
-        '{' (varDecl | methodDecl)* '}'
+    : CLASS className=ID (EXTENDS parentClass=ID)? '{' (varDecl | methodDecl)* '}'
     ;
 
 returnStmt
@@ -70,12 +69,12 @@ type locals[boolean isArray=false]
     ;
 
 methodDecl locals[boolean isPublic=false, boolean isStatic = false]
-    : (PUBLIC {$isPublic=true;})? (STATIC {$isStatic=true;}) VOID name='main' '(' STRING '[' ']'  mainArgName=ID ')'
-        '{' (varDecl | stmt)* '}' #MainMethod
-    | (PUBLIC {$isPublic=true;} | PRIVATE)? (STATIC {$isStatic=true;})? VOID name=ID '(' (paramDecl (',' paramDecl)* (',' INT '...' ID)?)? ')'
-        '{' (varDecl | stmt)* '}' #VoidMethod
-    | (PUBLIC {$isPublic=true;} | PRIVATE)? (STATIC {$isStatic=true;})? returnType=type name=ID '(' (paramDecl (',' paramDecl)* (',' INT '...' ID)?)? ')'
-        '{' (varDecl | stmt)* returnStmt '}' #MethodDeclaration
+    : (PUBLIC {$isPublic=true;})? (STATIC {$isStatic=true;}) VOID name='main'
+        '(' STRING '[' ']'  mainArgName=ID ')' '{' (varDecl | stmt)* '}' #MainMethod
+    | (PUBLIC {$isPublic=true;} | PRIVATE)? (STATIC {$isStatic=true;})? VOID name=ID
+        '(' (paramDecl (',' paramDecl)* (',' INT '...' ID)?)? ')' '{' (varDecl | stmt)* '}' #VoidMethod
+    | (PUBLIC {$isPublic=true;} | PRIVATE)? (STATIC {$isStatic=true;})? returnType=type name=ID
+        '(' (paramDecl (',' paramDecl)* (',' INT '...' ID)?)? ')' '{' (varDecl | stmt)* returnStmt '}' #MethodDeclaration
     ;
 
 stmt
