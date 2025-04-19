@@ -163,14 +163,27 @@ public class JmmSymbolTableBuilder {
         for (JmmNode methodNode : classDecl.getChildren(METHOD_DECL)) {
             String methodSignature = TypeUtils.getMethodSignature(methodNode);
 
-            for (Symbol param : params.get(methodSignature))
-                seenVariables.add(param.getName());
-
             Set<String> seenLocals = new HashSet<>(seenVariables);
             List<Symbol> uniqueLocalsList = new ArrayList<>();
 
-            for (JmmNode localNode : methodNode.getChildren(VAR_DECL)) {
+            for (Symbol param : params.get(methodSignature))
+                seenLocals.add(param.getName());
+
+            List<JmmNode> methodVarDecls = new ArrayList<>();
+            methodVarDecls.addAll(methodNode.getChildren(VAR_DECL));
+            methodVarDecls.addAll(TypeUtils.collectBlockVarDecls(methodNode));
+
+            for (JmmNode localNode : methodVarDecls) {
                 String localName = localNode.get("name");
+                if (seenVariables.contains(localName)) {
+                    reports.add(new Report(
+                            ReportType.ERROR,
+                            Stage.SEMANTIC,
+                            localNode.getLine(),
+                            localNode.getColumn(),
+                            "Local variable shadows field or parameter: '" + localName + "'."));
+                    continue;
+                }
                 if (!seenLocals.add(localName)) {
                     reports.add(new Report(
                             ReportType.ERROR,
