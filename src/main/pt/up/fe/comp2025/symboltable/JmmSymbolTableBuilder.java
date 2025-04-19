@@ -156,18 +156,18 @@ public class JmmSymbolTableBuilder {
     private Map<String, List<Symbol>> buildLocals(JmmNode classDecl, List<Symbol> fields, Map<String, List<Symbol>> params) {
         Map<String, List<Symbol>> localsTable = new HashMap<>();
 
-        Set<String> seenVariables = new HashSet<>();
+        Set<String> classFields = new HashSet<>();
         for (Symbol field : fields)
-            seenVariables.add(field.getName());
+            classFields.add(field.getName());
 
         for (JmmNode methodNode : classDecl.getChildren(METHOD_DECL)) {
+            Set<String> seenLocals = new HashSet<>();
+            List<Symbol> uniqueLocalsList = new ArrayList<>();
             String methodSignature = TypeUtils.getMethodSignature(methodNode);
 
-            Set<String> seenLocals = new HashSet<>(seenVariables);
-            List<Symbol> uniqueLocalsList = new ArrayList<>();
-
+            Set<String> methodParams = new HashSet<>();
             for (Symbol param : params.get(methodSignature))
-                seenLocals.add(param.getName());
+                methodParams.add(param.getName());
 
             List<JmmNode> methodVarDecls = new ArrayList<>();
             methodVarDecls.addAll(methodNode.getChildren(VAR_DECL));
@@ -175,13 +175,21 @@ public class JmmSymbolTableBuilder {
 
             for (JmmNode localNode : methodVarDecls) {
                 String localName = localNode.get("name");
-                if (seenVariables.contains(localName)) {
+                if (classFields.contains(localName)) {
+                    reports.add(new Report(
+                            ReportType.WARNING,
+                            Stage.SEMANTIC,
+                            localNode.getLine(),
+                            localNode.getColumn(),
+                            "Local variable shadows a class field: '" + localName + "'."));
+                }
+                if (methodParams.contains(localName)) {
                     reports.add(new Report(
                             ReportType.ERROR,
                             Stage.SEMANTIC,
                             localNode.getLine(),
                             localNode.getColumn(),
-                            "Local variable shadows field or parameter: '" + localName + "'."));
+                            "Local variable shadows a method parameter: '" + localName + "'."));
                     continue;
                 }
                 if (!seenLocals.add(localName)) {
