@@ -10,6 +10,7 @@ import pt.up.fe.comp.jmm.analysis.JmmSemanticsResult;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 
 import pt.up.fe.comp2025.analysis.passes.GeneralSemanticChecker;
+import pt.up.fe.comp2025.analysis.passes.ExpressionChecker;
 import pt.up.fe.comp2025.symboltable.JmmSymbolTableBuilder;
 
 import java.util.ArrayList;
@@ -24,7 +25,7 @@ public class JmmAnalysisImpl implements JmmAnalysis {
      * Analysis passes that will be applied to the AST.
      */
     private List<AnalysisVisitor> buildPasses() {
-        return List.of(new GeneralSemanticChecker());
+        return List.of(new GeneralSemanticChecker(), new ExpressionChecker());
     }
 
     @Override
