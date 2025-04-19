@@ -16,24 +16,25 @@ public enum Kind {
     PROGRAM,
     // Import Declaration
     IMPORT_DECL,
-    IMPORT_STMT,
     // Class Declaration
     CLASS_DECL,
-    CLASS_STMT,
+    // Return Statement
+    RETURN_STMT,
+    // Parameter Declaration
+    PARAM_DECL,
     // Variable Declaration
     VAR_DECL,
+    ASSIGN_STMT,
     VAR_DECL_STMT,
-    PARAM_DECL,
     // Types
     TYPE,
     TYPE_STMT,
     VAR_ARGS,
     // Method Declaration
     METHOD_DECL,
-    METHOD_DECLARATION,
     MAIN_METHOD,
-    // Return Statement
-    RETURN_STMT,
+    VOID_METHOD,
+    METHOD_DECLARATION,
     // Statements
     STMT,
     BLOCK_STMT,
