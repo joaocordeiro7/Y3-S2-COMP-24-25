@@ -18,7 +18,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
         var ollirCode = visitor.visit(semanticsResult.getRootNode());
 
         System.out.println("\nOLLIR:\n\n" + ollirCode);
-        //System.out.println("\nTREE:\n\n" + semanticsResult.getRootNode().toTree());
+        System.out.println("\nTREE:\n\n" + semanticsResult.getRootNode().toTree());
 
         return new OllirResult(semanticsResult, ollirCode, Collections.emptyList());
     }
