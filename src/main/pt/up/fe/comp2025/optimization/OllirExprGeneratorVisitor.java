@@ -40,8 +40,14 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         addVisit(LENGTH_EXPR, this::visitLengthExpr);
         addVisit(ARRAY_ACCESS, this::visitArrayAccess);
         addVisit(NEW_OBJECT, this::visitNewObject);
+        addVisit(BOOLEAN_LITERAL, this::visitBooleanLiteral);
 
         setDefaultVisit(this::defaultVisit);
+    }
+
+    private OllirExprResult visitBooleanLiteral(JmmNode node, Void unused) {
+        String val = node.get("boolValue").equals("true") ? "1.bool" : "0.bool";
+        return new OllirExprResult(val);
     }
 
     private OllirExprResult visitNewObject(JmmNode node, Void unused) {
