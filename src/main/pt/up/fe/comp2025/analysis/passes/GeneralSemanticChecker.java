@@ -18,7 +18,12 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
     @Override
     public void buildVisitor() {
         // Variable Declaration
-        addVisit(Kind.VAR_DECL, this::visitVarDeclStmt);
+        addVisit(Kind.PARAM_DECL, this::visitVarDeclStmt);
+        addVisit(Kind.VAR_DECL_STMT, this::visitVarDeclStmt);
+        // Assignments
+        addVisit(Kind.ASSIGN_EXPR, this::visitAssignment);
+        addVisit(Kind.ASSIGN_STMT, this::visitAssignment);
+        addVisit(Kind.ARRAY_ASSIGN, this::visitArrayAssignStmt);
         // Method Declaration
         addVisit(Kind.METHOD_DECL, this::visitMethodDecl);
         // Statements
@@ -33,7 +38,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
     /* VARIABLE DECLARATION SECTION */
 
     // 🔍 Check variable declarations
-    private Void visitVarDeclStmt(JmmNode varDecl, SymbolTable symbolTable) {
+    private Void visitVarDeclStmt(JmmNode varDecl, SymbolTable table) {
         // Get the variable name
         var varName = varDecl.get("name");
 
@@ -48,6 +53,64 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             );
         }
 
+        return null;
+    }
+
+    /* ASSIGNMENT SECTION */
+
+    // 🔍 Check assignment expressions
+    private Void visitAssignment(JmmNode assignStmt, SymbolTable table) {
+        JmmNode varRef = assignStmt.getChild(0);
+        JmmNode assignExpr = assignStmt.getChild(1);
+
+        TypeUtils TU = new TypeUtils(table);
+
+        Type varType = TU.getExprType(varRef);
+        Type exprType = TU.getExprType(assignExpr);
+
+        // Assume that imported material is error free
+        if (exprType.getName().equals("imported")) return null;
+
+        // Check if the variable is the same type as the expression
+        if (!varType.equals(exprType)) {
+            // Check if is parent child relation
+            if (!(exprType.getName().equals(table.getClassName()) && varType.getName().equals(table.getSuper()))) {
+                // Check if both types are imported
+                boolean varIsImported = false, exprIsImported = false;
+
+                for (String importName : table.getImports()) {
+                    String className = importName.substring(importName.lastIndexOf('.') + 1);
+                    if (className.equals(varType.getName())) varIsImported = true;
+                    if (className.equals(exprType.getName())) exprIsImported = true;
+                }
+
+                if (!(varIsImported && exprIsImported)) {
+                    // Report error if types are not imported
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            assignStmt.getLine(),
+                            assignStmt.getColumn(),
+                            "Cannot assign a " + exprType.getName() + " to a " + varType.getName(),
+                            null)
+                    );
+                } else {
+                    // Throw a warning if the types are imported
+                    addReport(Report.newWarn(
+                            Stage.SEMANTIC,
+                            assignStmt.getLine(),
+                            assignStmt.getColumn(),
+                            "Cannot verify validity of imported types.",
+                            null)
+                    );
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // 🔍 Check array assignments
+    private Void visitArrayAssignStmt(JmmNode arrayAssign, SymbolTable table) {
         return null;
     }
 

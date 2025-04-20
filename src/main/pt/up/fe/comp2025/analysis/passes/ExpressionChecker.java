@@ -10,6 +10,8 @@ import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 
 import pt.up.fe.comp2025.ast.TypeUtils;
 
+import java.util.List;
+
 public class ExpressionChecker extends AnalysisVisitor {
 
     @Override
@@ -21,7 +23,6 @@ public class ExpressionChecker extends AnalysisVisitor {
         addVisit(Kind.LENGTH_EXPR, this::visitLengthExpr);
         addVisit(Kind.NOT_EXPR, this::visitNotExpr);
         addVisit(Kind.BINARY_OP, this::visitBinaryOp);
-        addVisit(Kind.ASSIGN_EXPR, this::visitAssignExpr);
         addVisit(Kind.ARRAY_EXPR, this::visitArrayExpr);
     }
 
@@ -186,6 +187,39 @@ public class ExpressionChecker extends AnalysisVisitor {
                         null
                 )); return null;
             }
+        } else if (!methodSignature.contains("...")) {
+            List<JmmNode> params = methodCall.getChildren().subList(1, methodCall.getChildren().size());
+
+            // Check if method call has the same number of parameters as the method signature
+            int paramCount = TypeUtils.getSignatureParamCount(methodSignature);
+            if (params.size() != paramCount) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        methodCall.getLine(),
+                        methodCall.getColumn(),
+                        "Method '" + methodName + "' expects " + paramCount +
+                                " parameters, but got " + params.size(),
+                        null)
+                );
+            }
+
+            // Check each parameter type
+            for (int i = 0; i < paramCount; i++) {
+                Type expectedType = table.getParameters(methodSignature).get(i).getType();
+                Type actualType = TU.getExprType(params.get(i));
+
+                // Check if parameter types match
+                if (!expectedType.getName().equals(actualType.getName())) {
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            methodCall.getLine(),
+                            methodCall.getColumn(),
+                            "Method '" + methodName + "' expects parameter of type '" +
+                                    expectedType.getName() + "', but got '" + actualType.getName() + "'.",
+                            null)
+                    );
+                }
+            }
         }
 
         /* VarArgs Check Logic */
@@ -195,6 +229,7 @@ public class ExpressionChecker extends AnalysisVisitor {
         if (expectedParams != null) {
             var actualArgs = methodCall.getChildren("Expr")
                     .stream()
+                    .skip(1)
                     .filter(child -> !child.getKind().equals("ThisExpr"))
                     .filter(child -> !child.getKind().equals("NewObject"))
                     .toList();
@@ -298,57 +333,6 @@ public class ExpressionChecker extends AnalysisVisitor {
                     "Arrays cannot be used in binary operations.",
                     null
             ));
-        }
-
-        return null;
-    }
-
-    // 🔍 Check assignment expressions
-    private Void visitAssignExpr(JmmNode assignStmt, SymbolTable table) {
-        JmmNode varRef = assignStmt.getChild(0);
-        JmmNode assignExpr = assignStmt.getChild(1);
-
-        TypeUtils TU = new TypeUtils(table);
-
-        Type varType = TU.getExprType(varRef);
-        Type exprType = TU.getExprType(assignExpr);
-
-        // Assume that imported material is error free
-        if (exprType.getName().equals("imported")) return null;
-
-        // Check if the variable is the same type as the expression
-        if (!varType.equals(exprType)) {
-            // Check if is parent child relation
-            if (!(exprType.getName().equals(table.getClassName()) && varType.getName().equals(table.getSuper()))) {
-                // Check if both types are imported
-                boolean varIsImported = false, exprIsImported = false;
-
-                for (String importName : table.getImports()) {
-                    String className = importName.substring(importName.lastIndexOf('.') + 1);
-                    if (className.equals(varType.getName())) varIsImported = true;
-                    if (className.equals(exprType.getName())) exprIsImported = true;
-                }
-
-                if (!(varIsImported && exprIsImported)) {
-                    // Report error if types are not imported
-                    addReport(Report.newError(
-                            Stage.SEMANTIC,
-                            assignStmt.getLine(),
-                            assignStmt.getColumn(),
-                            "Cannot assign a " + exprType.getName() + " to a " + varType.getName(),
-                            null)
-                    );
-                } else {
-                    // Throw a warning if the types are imported
-                    addReport(Report.newWarn(
-                            Stage.SEMANTIC,
-                            assignStmt.getLine(),
-                            assignStmt.getColumn(),
-                            "Cannot verify validity of imported types.",
-                            null)
-                    );
-                }
-            }
         }
 
         return null;

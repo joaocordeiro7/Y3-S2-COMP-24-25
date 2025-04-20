@@ -6,7 +6,7 @@ import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp2025.symboltable.JmmSymbolTable;
 
-import java.util.List;
+import java.util.*;
 
 /**
  * Utility methods regarding types.
@@ -27,7 +27,7 @@ public class TypeUtils {
             throw new RuntimeException("convertType was called on a non-type node: " + typeNode.getKind());
 
         String typeName = typeNode.get("baseType");
-        boolean isArray = typeNode.getChildren().stream().anyMatch(child -> child.getKind().equals("IsArray"));
+        boolean isArray = typeNode.get("isArray").equals("true");
 
         return new Type(typeName, isArray);
     }
@@ -62,18 +62,18 @@ public class TypeUtils {
     }
 
     // 🔍 Get variable type
-    public Type getVariableType(JmmNode varRef) {
+    private Type getVariableType(JmmNode varRef) {
         String varName = varRef.get("name");
         JmmNode methodNode = varRef.getAncestor("MethodDecl").orElse(null);
 
         if (methodNode != null) {
-            String methodName = methodNode.get("name");
+            String methodSignature = getMethodSignature(methodNode);
 
-            for (Symbol param : table.getParameters(methodName)) {
+            for (Symbol param : table.getParameters(methodSignature)) {
                 if (param.getName().equals(varName)) return param.getType();
             }
 
-            for (Symbol local : table.getLocalVariables(methodName)) {
+            for (Symbol local : table.getLocalVariables(methodSignature)) {
                 if (local.getName().equals(varName)) return local.getType();
             }
         }
@@ -97,11 +97,11 @@ public class TypeUtils {
         return new Type("unknown", false);
     }
 
-
     // 🔍 Get method return type
     private Type getMethodReturnType(JmmNode methodCall) {
         String methodName = methodCall.get("method");
         JmmNode object = methodCall.getChild(0);
+        int paramCount = methodCall.getNumChildren() - 1;
 
         // Check if variable is a library import
         if (object.getKind().equals("VarRef")) {
@@ -114,7 +114,14 @@ public class TypeUtils {
 
         // Check if method is declared in the class
         for (String method : table.getMethods()) {
-            if (method.equals(methodName)) return table.getReturnType(method);
+            if (getSignatureName(method).equals(methodName))
+                if (method.contains("...")) {
+                    if (paramCount >= getSignatureParamCount(method))
+                        return table.getReturnType(method);
+                } else {
+                    if (paramCount == getSignatureParamCount(method))
+                        return table.getReturnType(method);
+                }
         }
 
         var objectType = getExprType(methodCall.getChild(0));
@@ -134,7 +141,7 @@ public class TypeUtils {
     // 🔍 Check if variable is a reserved keyword
     public static boolean isReservedKeyword(String varName) {
         return switch (varName) {
-            case "class", "else", "extends", "if", "import", "int", "new", "public", "return", "static", "this", "true", "void", "while" -> true;
+            case "class", "else", "extends", "if", "import", "int", "new", "public", "private", "return", "static", "this", "true", "void", "while" -> true;
             default -> false;
         };
     }
@@ -157,7 +164,7 @@ public class TypeUtils {
             }
 
             String paramType = typeNode.get("baseType");
-            boolean isArray = typeNode.getChildren().stream().anyMatch(child -> child.getKind().equals("IsArray"));
+            boolean isArray = typeNode.get("isArray").equals("true");
             if (isArray) paramType += "[]";
 
             signatureBuilder.append(paramType);
@@ -168,5 +175,52 @@ public class TypeUtils {
         signatureBuilder.append(")");
 
         return signatureBuilder.toString();
+    }
+
+    // 🔍 Get method name from signature
+    public static String getSignatureName(String signature) {
+        return signature.substring(0, signature.indexOf("("));
+    }
+
+    // 🔍 Get method parameters count from signature
+    public static int getSignatureParamCount(String signature) {
+        return signature.substring(signature.indexOf("(") + 1, signature.indexOf(")")).split(",").length;
+    }
+
+    // 🔍 Find method signature from method call
+    public String findMethodSignature(JmmNode methodCall) {
+        String methodName = methodCall.get("method");
+        int paramCount = methodCall.getNumChildren() - 1;
+
+        for (String method : table.getMethods()) {
+            if (getSignatureName(method).equals(methodName))
+                if (method.contains("...")) {
+                    if (paramCount >= getSignatureParamCount(method))
+                        return method;
+                } else {
+                    if (paramCount == getSignatureParamCount(method))
+                        return method;
+                }
+        }
+
+        return null;
+    }
+
+    // 🔍 Middle Man to help with the traversal
+    public static List<JmmNode> collectBlockVarDecls(JmmNode root) {
+        List<JmmNode> collectedNodes = new ArrayList<>();
+        traverseAndCollectBlockVarDecls(root, collectedNodes);
+        return collectedNodes;
+    }
+
+    // 🔍 Traverse the AST and collect all BlockVarDecl nodes
+    private static void traverseAndCollectBlockVarDecls(JmmNode currentNode, List<JmmNode> collectedNodes) {
+        if (currentNode == null) return;
+
+        if (currentNode.getKind().equals("BlockVarDecl"))
+            collectedNodes.add(currentNode.getChild(0));
+
+        for (JmmNode child : currentNode.getChildren())
+            traverseAndCollectBlockVarDecls(child, collectedNodes);
     }
 }

@@ -2,6 +2,7 @@ import MathUtils; //lowerLimit,upperLimit
 import Quicksort;
 
 class Lazysort extends Quicksort {
+
     public static void main(String[] a) {
         int[] L;
         int i;
