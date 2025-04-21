@@ -31,6 +31,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private final OllirExprGeneratorVisitor exprVisitor;
 
+    private JmmNode currentMethodNode;
     private int ifCounter = 0;
     private int whileCounter = 0;
 
@@ -227,8 +228,8 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         var expr = node.getNumChildren() > 0 ? exprVisitor.visit(node.getChild(0)) : OllirExprResult.EMPTY;
 
-        String methodName = node.getAncestor("MethodDeclaration").get().get("name");
-        Type retType = table.getReturnType(methodName);
+        String methodSignature = TypeUtils.getMethodSignature(currentMethodNode);
+        Type retType = table.getReturnType(methodSignature);
 
         code.append(expr.getComputation());
         code.append("ret");
@@ -255,6 +256,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
 
     private String visitMethodDecl(JmmNode node, Void unused) {
+        this.currentMethodNode = node;
 
         StringBuilder code = new StringBuilder(".method ");
 
@@ -277,7 +279,8 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append("(").append(paramsCode).append(")");
 
         // type
-        var returnType = table.getReturnType(node.get("name"));
+        String methodSignature = TypeUtils.getMethodSignature(node);
+        var returnType = table.getReturnType(methodSignature);
         var retType = ollirTypes.toOllirType(returnType);
         code.append(retType);
         code.append(L_BRACKET);
