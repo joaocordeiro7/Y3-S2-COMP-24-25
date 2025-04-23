@@ -2,14 +2,13 @@ package pt.up.fe.comp2025.symboltable;
 
 import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.Type;
+import pt.up.fe.comp.jmm.report.ReportType;
 import pt.up.fe.comp.jmm.report.Report;
+import pt.up.fe.comp.jmm.report.Stage;
 import pt.up.fe.comp2025.ast.TypeUtils;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 import static pt.up.fe.comp2025.ast.Kind.*;
 
@@ -41,106 +40,229 @@ public class JmmSymbolTableBuilder {
         var methods = buildMethods(classDecl);
 
         // Fetch method parameters, locals and return types
-        var params = buildParams(classDecl);
-        var locals = buildLocals(classDecl);
+        var params = buildParams(classDecl, fields);
+        var locals = buildLocals(classDecl, fields, params);
         var returnTypes = buildReturnTypes(classDecl);
 
-        return new JmmSymbolTable(className, parentClass, fields, methods, returnTypes, params, locals, imports);
+        return new JmmSymbolTable(className, parentClass, fields, methods, imports, returnTypes, params, locals);
     }
 
     // 🔍 Fetch all fields from the AST
     private List<Symbol> buildFields(JmmNode classDecl) {
-        List<Symbol> fields = new ArrayList<>();
+        Set<String> seenFields = new HashSet<>();
+        List<Symbol> uniqueFieldsList = new ArrayList<>();
 
-        for (var varDecl : classDecl.getChildren(VAR_DECL_STMT)) { // Look for field declarations
-            var name = varDecl.get("name");
-            var typeNode = varDecl.getChild(0); // The type is the first child
-
-            var type = TypeUtils.convertType(typeNode); // Convert typeNode to a Type object
-            fields.add(new Symbol(type, name));
+        for (JmmNode fieldNode : classDecl.getChildren(VAR_DECL)) {
+            String fieldName = fieldNode.get("name");
+            if (!seenFields.add(fieldName)) {
+                reports.add(new Report(
+                        ReportType.ERROR,
+                        Stage.SEMANTIC,
+                        fieldNode.getLine(),
+                        fieldNode.getColumn(),
+                        "Duplicate field detected: '" + fieldName + "'."));
+            } else if (fieldNode.getChildren(VAR_ARGS).stream().findFirst().isPresent()) {
+                reports.add(new Report(
+                        ReportType.ERROR,
+                        Stage.SEMANTIC,
+                        fieldNode.getLine(),
+                        fieldNode.getColumn(),
+                        "VarArgs are not allowed in fields. Found: '" + fieldName + "'."));
+            } else {
+                JmmNode fieldTypeNode = fieldNode.getChildren(TYPE_STMT).stream().findFirst().orElseThrow();
+                Type fieldType = TypeUtils.convertType(fieldTypeNode);
+                uniqueFieldsList.add(new Symbol(fieldType, fieldName));
+            }
         }
 
-        return fields;
+        return uniqueFieldsList;
     }
 
     // 🔍 Fetch all return types from the AST
     private Map<String, Type> buildReturnTypes(JmmNode classDecl) {
-        Map<String, Type> map = new HashMap<>();
+        Map<String, Type> returnsTable = new HashMap<>();
 
-        for (var method : classDecl.getChildren(METHOD_DECL)) {
-            var name = method.get("name");
-            if (method.getKind().equals("MainMethod")) {
-                map.put(name, new Type("void", false));
+        for (JmmNode methodNode : classDecl.getChildren(METHOD_DECL)) {
+            String methodSignature = TypeUtils.getMethodSignature(methodNode);
+
+            if (methodNode.getKind().equals("MainMethod") || methodNode.getKind().equals("VoidMethod")) {
+                returnsTable.put(methodSignature, new Type("void", false));
                 continue;
             }
-            var returnTypeNode = method.getChild(0);
-            var returnType = TypeUtils.convertType(returnTypeNode);
-            map.put(name, returnType);
+
+            if (methodNode.getChildren(VAR_ARGS).stream().findFirst().isPresent()) {
+                reports.add(new Report(
+                        ReportType.ERROR,
+                        Stage.SEMANTIC,
+                        methodNode.getLine(),
+                        methodNode.getColumn(),
+                        "VarArgs are not allowed as return types. Found in: '" + methodNode.get("name") + "'."));
+                continue;
+            }
+
+            JmmNode returnTypeNode = methodNode.getChildren(TYPE_STMT).stream().findFirst().orElseThrow();
+            Type returnType = TypeUtils.convertType(returnTypeNode);
+            returnsTable.put(methodSignature, returnType);
         }
 
-        return map;
+        return returnsTable;
     }
 
     // 🔍 Fetch all parameters from the AST
-    private Map<String, List<Symbol>> buildParams(JmmNode classDecl) {
-        Map<String, List<Symbol>> map = new HashMap<>();
+    private Map<String, List<Symbol>> buildParams(JmmNode classDecl, List<Symbol> fields) {
+        Map<String, List<Symbol>> paramsTable = new HashMap<>();
 
-        for (var method : classDecl.getChildren(METHOD_DECL)) {
-            var name = method.get("name");
+        Set<String> classFields = new HashSet<>();
+        for (Symbol field : fields)
+            classFields.add(field.getName());
 
-            var params = method.getChildren("ParamDecl").stream()
-                    .map(param -> {
-                        var typeNode = param.getChild(0); // First child is the type
-                        var type = TypeUtils.convertType(typeNode); // Convert type
-                        var paramName = param.get("name"); // Get name
-                        return new Symbol(type, paramName);
-                    })
-                    .toList();
+        for (JmmNode methodNode : classDecl.getChildren(METHOD_DECL)) {
+            String methodSignature = TypeUtils.getMethodSignature(methodNode);
 
-            map.put(name, params);
+            Set<String> seenParams = new HashSet<>();
+            List<Symbol> uniqueParamsList = new ArrayList<>();
+
+            for (JmmNode paramNode : methodNode.getChildren(PARAM_DECL)) {
+                String paramName = paramNode.get("name");
+                if (classFields.contains(paramName)) {
+                    reports.add(new Report(
+                            ReportType.WARNING,
+                            Stage.SEMANTIC,
+                            paramNode.getLine(),
+                            paramNode.getColumn(),
+                            "Parameter shadows field: '" + paramName + "'."));
+                }
+                if (!seenParams.add(paramName)) {
+                    reports.add(new Report(
+                            ReportType.ERROR,
+                            Stage.SEMANTIC,
+                            paramNode.getLine(),
+                            paramNode.getColumn(),
+                            "Duplicate parameter detected: '" + paramName + "'."));
+                } else {
+                    JmmNode paramTypeNode = paramNode.getChild(0);
+                    Type paramType = TypeUtils.convertType(paramTypeNode);
+                    uniqueParamsList.add(new Symbol(paramType, paramName));
+                }
+            }
+
+            paramsTable.put(methodSignature, uniqueParamsList);
         }
 
-        return map;
+        return paramsTable;
     }
 
-    // 🔍 Fetch all locals from the AST
-    private Map<String, List<Symbol>> buildLocals(JmmNode classDecl) {
-        var map = new HashMap<String, List<Symbol>>();
+    // 🔍 Fetch all local variables from the AST
+    private Map<String, List<Symbol>> buildLocals(JmmNode classDecl, List<Symbol> fields, Map<String, List<Symbol>> params) {
+        Map<String, List<Symbol>> localsTable = new HashMap<>();
 
-        for (var method : classDecl.getChildren(METHOD_DECL)) {
-            var name = method.get("name");
+        Set<String> classFields = new HashSet<>();
+        for (Symbol field : fields)
+            classFields.add(field.getName());
 
-            var locals = method.getChildren(VAR_DECL_STMT).stream()
-                    .map(varDecl -> {
-                        var typeNode = varDecl.getChild(0); // First child of VarDecl is the TypeStmt
-                        var type = TypeUtils.convertType(typeNode);
-                        return new Symbol(type, varDecl.get("name"));
-                    })
-                    .toList();
+        for (JmmNode methodNode : classDecl.getChildren(METHOD_DECL)) {
+            Set<String> seenLocals = new HashSet<>();
+            List<Symbol> uniqueLocalsList = new ArrayList<>();
+            String methodSignature = TypeUtils.getMethodSignature(methodNode);
 
-            map.put(name, locals);
+            Set<String> methodParams = new HashSet<>();
+            for (Symbol param : params.get(methodSignature))
+                methodParams.add(param.getName());
+
+            List<JmmNode> methodVarDecls = new ArrayList<>();
+            methodVarDecls.addAll(methodNode.getChildren(VAR_DECL));
+            methodVarDecls.addAll(TypeUtils.collectBlockVarDecls(methodNode));
+
+            for (JmmNode localNode : methodVarDecls) {
+                String localName = localNode.get("name");
+                if (classFields.contains(localName)) {
+                    reports.add(new Report(
+                            ReportType.WARNING,
+                            Stage.SEMANTIC,
+                            localNode.getLine(),
+                            localNode.getColumn(),
+                            "Local variable shadows a class field: '" + localName + "'."));
+                }
+                if (methodParams.contains(localName)) {
+                    reports.add(new Report(
+                            ReportType.ERROR,
+                            Stage.SEMANTIC,
+                            localNode.getLine(),
+                            localNode.getColumn(),
+                            "Local variable shadows a method parameter: '" + localName + "'."));
+                    continue;
+                }
+                if (!seenLocals.add(localName)) {
+                    reports.add(new Report(
+                            ReportType.ERROR,
+                            Stage.SEMANTIC,
+                            localNode.getLine(),
+                            localNode.getColumn(),
+                            "Duplicate local variable detected: '" + localName + "'."));
+                } else if (localNode.getChildren(VAR_ARGS).stream().findFirst().isPresent()) {
+                    reports.add(new Report(
+                            ReportType.ERROR,
+                            Stage.SEMANTIC,
+                            localNode.getLine(),
+                            localNode.getColumn(),
+                            "VarArgs are not allowed as local variables. Found in: '" + localName + "'."));
+                } else {
+                    JmmNode localTypeNode = localNode.getChildren(TYPE_STMT).stream().findFirst().orElseThrow();
+                    Type localType = TypeUtils.convertType(localTypeNode);
+                    uniqueLocalsList.add(new Symbol(localType, localName));
+                }
+            }
+
+            localsTable.put(methodSignature, uniqueLocalsList);
         }
 
-        return map;
+        return localsTable;
     }
 
     // 🔍 Fetch all methods from the AST
     private List<String> buildMethods(JmmNode classDecl) {
-        return classDecl.getChildren(METHOD_DECL).stream()
-                .map(method -> method.get("name"))
-                .toList();
+        Set<String> seenSignatures = new HashSet<>();
+        List<String> uniqueMethodsList = new ArrayList<>();
+
+        for (JmmNode methodNode : classDecl.getChildren(METHOD_DECL)) {
+            String methodSignature = TypeUtils.getMethodSignature(methodNode);
+            if (!seenSignatures.add(methodSignature)) {
+                reports.add(new Report(
+                        ReportType.ERROR,
+                        Stage.SEMANTIC,
+                        methodNode.getLine(),
+                        methodNode.getColumn(),
+                        "Duplicate method detected: '" + methodNode.get("name") + "'."));
+            } else {
+                uniqueMethodsList.add(methodSignature);
+            }
+        }
+
+        return uniqueMethodsList;
     }
 
     // 🔍 Fetch all imports from the AST
     private List<String> buildImports(JmmNode root) {
-        List<String> imports = new ArrayList<>();
+        Set<String> seenImports = new HashSet<>();
+        List<String> uniqueImportsList = new ArrayList<>();
 
-        for (var importNode : root.getChildren("ImportStmt")) {
-            var importPath = importNode.get("packageName").replace(", ", ".")
-                    .replace("[", "").replace("]", "");
-            imports.add(importPath);
+        for (JmmNode importNode : root.getChildren(IMPORT_DECL)) {
+            String importPath = importNode.get("packageName")
+                                    .replace(", ", ".")
+                                    .replace("[", "")
+                                    .replace("]", "");
+            if (!seenImports.add(importPath)) {
+                reports.add(new Report(
+                        ReportType.WARNING,
+                        Stage.SEMANTIC,
+                        importNode.getLine(),
+                        importNode.getColumn(),
+                        "Duplicate import detected: '" + importPath + "'."));
+            } else {
+                uniqueImportsList.add(importPath);
+            }
         }
 
-        return imports;
+        return uniqueImportsList;
     }
 }

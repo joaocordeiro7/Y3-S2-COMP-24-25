@@ -137,16 +137,26 @@ public class SymbolTableTest {
         var st = semantics.getSymbolTable();
 
         // Check that the method "all" has 1 local variable (c of type int[])
-        var localsAll = st.getLocalVariables("all");
+        var localsAll = st.getLocalVariables("all(int,boolean,MethodsAndFields)");
         assertEquals("Method 'all' should have one local variable", 1, localsAll.size());
 
         var localVar = localsAll.get(0);
         assertEquals("Variable 'c' should be of type int[]", "int", localVar.getType().getName());
 
         // Check that the other methods have no local variables
-        assertEquals("Method 'getField1' should have no local variables", 0, st.getLocalVariables("getField1").size());
-        assertEquals("Method 'getField2' should have no local variables", 0, st.getLocalVariables("getField2").size());
-        assertEquals("Method 'getField3' should have no local variables", 0, st.getLocalVariables("getField3").size());
-        assertEquals("Method 'main' should have no local variables", 0, st.getLocalVariables("main").size());
+        assertEquals("Method 'getField1' should have no local variables", 0, st.getLocalVariables("getField1()").size());
+        assertEquals("Method 'getField2' should have no local variables", 0, st.getLocalVariables("getField2()").size());
+        assertEquals("Method 'getField3' should have no local variables", 0, st.getLocalVariables("getField3()").size());
+        assertEquals("Method 'main' should have no local variables", 0, st.getLocalVariables("main()").size());
+    }
+
+    @Test
+    public void Custom() {
+        var semantics = test("custom/Custom.jmm", false);
+    }
+
+    @Test
+    public void LazySort() {
+        var semantics = test("custom/Lazysort.jmm", false);
     }
 }

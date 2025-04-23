@@ -18,6 +18,7 @@ LENGTH : 'length';
 CLASS : 'class';
 EXTENDS : 'extends';
 PUBLIC : 'public';
+PRIVATE : 'private';
 STATIC : 'static';
 IMPORT : 'import';
 NEW : 'new';
@@ -42,35 +43,38 @@ program
     ;
 
 importDecl
-    : IMPORT packageName+=ID ('.' packageName+=ID)* ';' #ImportStmt
+    : IMPORT packageName+=ID ('.' packageName+=ID)* ';'
     ;
 
 classDecl
-    : CLASS className=ID (EXTENDS parentClass=ID)?
-        '{' varDecl* methodDecl* '}' #ClassStmt
-    ;
-
-varDecl
-    : type name=ID ';' #VarDeclStmt
-    | type name=ID #ParamDecl
-    ;
-
-type
-    : baseType=(INT | BOOLEAN | STRING | VOID | ID) isArray? #TypeStmt
-    | INT '...' #VarArgs
-    ;
-
-isArray: '[' ']';
-
-methodDecl locals[boolean isPublic=false, boolean isStatic = false]
-    : (PUBLIC {$isPublic=true;})? (STATIC {$isStatic=true;})? returnType=type name=ID '(' (varDecl (',' varDecl)* (',' INT '...'? ID)?)? ')'
-        '{' varDecl* stmt* returnStmt '}' #MethodDeclaration
-    | (PUBLIC {$isPublic=true;})? (STATIC {$isStatic=true;}) VOID name='main' '(' STRING '[' ']'  mainArgName=ID ')'
-        '{' varDecl* stmt* '}' #MainMethod
+    : CLASS className=ID (EXTENDS parentClass=ID)? '{' (varDecl | methodDecl)* '}'
     ;
 
 returnStmt
     : RETURN expr? ';'
+    ;
+
+paramDecl
+    : type name=ID
+    ;
+
+varDecl
+    : type name=ID '=' value=expr ';' #AssignStmt
+    | type name=ID ';' #VarDeclStmt
+    ;
+
+type locals[boolean isArray=false]
+    : baseType=(INT | BOOLEAN | STRING | VOID | ID) ('[' ']' {$isArray=true;})? #TypeStmt
+    | INT '...' #VarArgs
+    ;
+
+methodDecl locals[boolean isPublic=false, boolean isStatic = false]
+    : (PUBLIC {$isPublic=true;})? (STATIC {$isStatic=true;}) VOID name='main'
+        '(' STRING '[' ']'  mainArgName=ID ')' '{' (varDecl | stmt)* '}' #MainMethod
+    | (PUBLIC {$isPublic=true;} | PRIVATE)? (STATIC {$isStatic=true;})? VOID name=ID
+        '(' (paramDecl (',' paramDecl)* (',' INT '...' ID)?)? ')' '{' (varDecl | stmt)* '}' #VoidMethod
+    | (PUBLIC {$isPublic=true;} | PRIVATE)? (STATIC {$isStatic=true;})? returnType=type name=ID
+        '(' (paramDecl (',' paramDecl)* (',' INT '...' ID)?)? ')' '{' (varDecl | stmt)* returnStmt '}' #MethodDeclaration
     ;
 
 stmt
@@ -78,14 +82,15 @@ stmt
     | IF '(' expr ')' stmt (ELSE (IF '(' expr ')' stmt | stmt))? #IfStmt
     | WHILE '(' condition=expr ')' block=stmt #WhileStmt
     | array=ID '[' index=expr ']' '=' value=expr ';' #ArrayAssign
-    | returnStmt #Return
+    | varDecl #BlockVarDecl
+    | returnStmt #BlockReturn
     | expr ';' #ExprStmt
     ;
 
 expr
     : '(' expr ')' #ParenExpr
     | NEW INT '[' arraySize=expr ']' #NewArray
-    | NEW className=ID '(' ')' #NewObject
+    | NEW className=ID '(' (expr (',' expr)*)? ')' #NewObject
     | array=expr '[' index=expr ']' #ArrayAccess
     | obj=expr '.' method=ID '(' (expr (',' expr)*)? ')' #MethodCall
     | array=expr '.' LENGTH #LengthExpr
