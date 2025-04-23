@@ -17,16 +17,27 @@ public class JmmOptimizationImpl implements JmmOptimization {
         // Visit the AST and obtain OLLIR code
         var ollirCode = visitor.visit(semanticsResult.getRootNode());
 
-        System.out.println("\nOLLIR:\n\n" + ollirCode);
-        System.out.println("\nTREE:\n\n" + semanticsResult.getRootNode().toTree());
+        //System.out.println("\nOLLIR:\n\n" + ollirCode);
+        //System.out.println("\nTREE:\n\n" + semanticsResult.getRootNode().toTree());
+
 
         return new OllirResult(semanticsResult, ollirCode, Collections.emptyList());
     }
 
     @Override
     public JmmSemanticsResult optimize(JmmSemanticsResult semanticsResult) {
+        var config = semanticsResult.getConfig();
+        boolean doOptimize = Boolean.parseBoolean(config.getOrDefault("optimize", "false"));
 
-        //TODO: Do your AST-based optimizations here
+        if (!doOptimize) {
+            System.out.println("\nOriginal AST:\n\n" + semanticsResult.getRootNode().toTree());
+            return semanticsResult;
+        }
+
+        var optimizationVisitor = new AstOptimizationVisitor(semanticsResult.getSymbolTable());
+        optimizationVisitor.visit(semanticsResult.getRootNode());
+
+        System.out.println("\nOptimized AST:\n\n" + semanticsResult.getRootNode().toTree());
 
         return semanticsResult;
     }
