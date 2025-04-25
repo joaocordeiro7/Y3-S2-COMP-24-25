@@ -68,6 +68,25 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         Type varType = TU.getExprType(varRef);
         Type exprType = TU.getExprType(assignExpr);
 
+        // Handle array access on the right-hand side
+        if (assignExpr.getKind().equals("ArrayAccess")) {
+            JmmNode arrayNode = assignExpr.getChild(0);
+            Type arrayType = TU.getExprType(arrayNode);
+
+            // Ensure the array type matches the variable type
+            if (!arrayType.getName().equals(varType.getName()) || !arrayType.isArray()) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        assignStmt.getLine(),
+                        assignStmt.getColumn(),
+                        "Cannot assign an element of type '" + arrayType.getName() + "' to a variable of type '" + varType.getName() + "'.",
+                        null)
+                );
+            }
+
+            return null;
+        }
+
         // Assume that imported material is error free
         if (exprType.getName().equals("imported")) return null;
 

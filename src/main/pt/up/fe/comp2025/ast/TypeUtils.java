@@ -37,7 +37,7 @@ public class TypeUtils {
      */
     public Type getExprType(JmmNode expr) {
         return switch (Kind.fromString(expr.getKind())) {
-            case EXPR, ARRAY_ACCESS, ASSIGN_EXPR -> getExprType(expr.getChild(0));
+            case EXPR, ASSIGN_EXPR -> getExprType(expr.getChild(0));
             case PAREN_EXPR -> getChildOrVoid(expr);
             case NEW_OBJECT -> new Type(expr.get("className"), false);
             case VAR_REF -> getVariableType(expr);
@@ -47,6 +47,10 @@ public class TypeUtils {
             case LENGTH_EXPR, INTEGER_LITERAL -> new Type("int", false);
             case NEW_ARRAY, ARRAY_EXPR, VAR_ARGS -> new Type("int", true);
             case NOT_EXPR, BOOLEAN_LITERAL -> new Type("boolean", false);
+            case ARRAY_ACCESS -> {
+                Type arrayType = getExprType(expr.getChild(0));
+                yield new Type(arrayType.getName(), false);
+            }
             default -> throw new RuntimeException("Unknown expression kind: " + Kind.fromString(expr.getKind()));
         };
     }
