@@ -39,18 +39,27 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
     /* IMPORT DECLARATION SECTION */
 
+    // 🔍 Check import declarations for wildcard imports
     private Void visitImportDecl(JmmNode importDecl, SymbolTable table) {
+        // Check if the import declaration is a wildcard import
         if (importDecl.get("isWildCard").equals("true")) {
+            // Build the import class name
+            String importClass = importDecl.get("packageName")
+                    .replace(", ", ".")
+                    .replace("[", "")
+                    .replace("]", "");
+
             for (String importName : table.getImports()) {
-                String className = importName.substring(importName.lastIndexOf('.') + 1);
-                if (className.equals(importDecl.get("name"))) {
-                    addReport(Report.newError(
+                // Check if there are more imports for elements in the same package
+                if (importName.contains(importClass)) {
+                    addReport(Report.newWarn(
                             Stage.SEMANTIC,
                             importDecl.getLine(),
                             importDecl.getColumn(),
-                            "Cannot import a class with the same name as an existing class.",
+                            "Redundant import: '" + importName + "' is already covered by a wildcard import.",
                             null)
                     );
+                    return null;
                 }
             }
         }
