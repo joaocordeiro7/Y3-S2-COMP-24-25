@@ -42,8 +42,8 @@ program
     : importDecl* classDecl EOF
     ;
 
-importDecl
-    : IMPORT packageName+=ID ('.' packageName+=ID)* ('.*')? ';'
+importDecl locals[boolean isWildCard=false]
+    : IMPORT packageName+=ID ('.' packageName+=ID)* ({$isWildCard=true;} '.*')? ';'
     ;
 
 classDecl

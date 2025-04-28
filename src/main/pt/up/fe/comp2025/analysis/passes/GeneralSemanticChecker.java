@@ -17,6 +17,8 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
     @Override
     public void buildVisitor() {
+        // Import Declaration
+        addVisit(Kind.IMPORT_DECL, this::visitImportDecl);
         // Variable Declaration
         addVisit(Kind.PARAM_DECL, this::visitVarDeclStmt);
         addVisit(Kind.VAR_DECL_STMT, this::visitVarDeclStmt);
@@ -33,6 +35,27 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         // Expressions depending on the context
         addVisit(Kind.THIS_EXPR, this::visitThisExpr);
         addVisit(Kind.VAR_REF, this::visitVarRefExpr);
+    }
+
+    /* IMPORT DECLARATION SECTION */
+
+    private Void visitImportDecl(JmmNode importDecl, SymbolTable table) {
+        if (importDecl.get("isWildCard").equals("true")) {
+            for (String importName : table.getImports()) {
+                String className = importName.substring(importName.lastIndexOf('.') + 1);
+                if (className.equals(importDecl.get("name"))) {
+                    addReport(Report.newError(
+                            Stage.SEMANTIC,
+                            importDecl.getLine(),
+                            importDecl.getColumn(),
+                            "Cannot import a class with the same name as an existing class.",
+                            null)
+                    );
+                }
+            }
+        }
+
+        return null;
     }
 
     /* VARIABLE DECLARATION SECTION */
