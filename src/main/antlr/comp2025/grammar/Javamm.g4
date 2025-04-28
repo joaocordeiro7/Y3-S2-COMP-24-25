@@ -43,7 +43,7 @@ program
     ;
 
 importDecl
-    : IMPORT packageName+=ID ('.' packageName+=ID)* ';'
+    : IMPORT packageName+=ID ('.' packageName+=ID)* ('.*')? ';'
     ;
 
 classDecl
