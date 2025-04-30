@@ -6,6 +6,8 @@ import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.ast.PreorderJmmVisitor;
 import pt.up.fe.comp2025.ast.TypeUtils;
 
+import java.util.List;
+
 import static pt.up.fe.comp2025.ast.Kind.*;
 
 /**
@@ -21,6 +23,8 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
 
     private final TypeUtils types;
     private final OptUtils ollirTypes;
+
+    private String currentMethodSignature;
 
 
     public OllirExprGeneratorVisitor(SymbolTable table) {
@@ -43,6 +47,10 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         addVisit(BOOLEAN_LITERAL, this::visitBooleanLiteral);
 
         setDefaultVisit(this::defaultVisit);
+    }
+
+    public void setCurrentMethodSignature(String sig) {
+        this.currentMethodSignature = sig;
     }
 
     private OllirExprResult visitBooleanLiteral(JmmNode node, Void unused) {
@@ -160,11 +168,11 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
 
         StringBuilder computation = new StringBuilder();
 
-        // code to compute the children
+        // compute the children
         computation.append(lhs.getComputation());
         computation.append(rhs.getComputation());
 
-        // code to compute self
+        // compute self
         Type resType = types.getExprType(node);
         String resOllirType = ollirTypes.toOllirType(resType);
         String code = ollirTypes.nextTemp() + resOllirType;
@@ -180,17 +188,50 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         return new OllirExprResult(code, computation);
     }
 
-
     private OllirExprResult visitVarRef(JmmNode node, Void unused) {
-
         var id = node.get("name");
         Type type = types.getExprType(node);
         String ollirType = ollirTypes.toOllirType(type);
 
-        String code = id + ollirType;
+        // locals/params first
+        var locals = table.getLocalVariables(currentMethodSignature);
+        if (locals == null) locals = List.of();
+        var params = table.getParameters(currentMethodSignature);
+        if (params == null) params = List.of();
 
-        return new OllirExprResult(code);
+        boolean isLocal = locals.stream().anyMatch(v -> v.getName().equals(id));
+        boolean isParam = params.stream().anyMatch(v -> v.getName().equals(id));
+
+        // assignment LHS
+        boolean isAssignmentLHS = node.getParent() != null
+                && node.getParent().getKind().equals(ASSIGN_EXPR)
+                && node.getParent().getChild(0) == node;
+
+        // param or local
+        if (isLocal || isParam) {
+            return new OllirExprResult(id + ollirType);
+        }
+
+        // otherwise, check if is field
+        boolean isField = table.getFields().stream().anyMatch(f -> f.getName().equals(id));
+        if (isField) {
+            if (isAssignmentLHS) {
+                // field write
+                return new OllirExprResult("putfield(this, " + id + ollirType + ", ");
+            } else {
+                // field read
+                String temp = ollirTypes.nextTemp();
+                StringBuilder comp = new StringBuilder();
+                comp.append(temp).append(ollirType)
+                        .append(" :=").append(ollirType).append(" getfield(this, ")
+                        .append(id).append(ollirType).append(")").append(ollirType).append(";\n");
+                return new OllirExprResult(temp + ollirType, comp);
+            }
+        }
+
+        return new OllirExprResult(id + ollirType);
     }
+
 
     /**
      * Default visitor. Visits every child node and return an empty result.

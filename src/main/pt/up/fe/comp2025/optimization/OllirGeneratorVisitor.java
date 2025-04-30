@@ -6,6 +6,7 @@ import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.ast.TypeUtils;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 import static pt.up.fe.comp2025.ast.Kind.*;
@@ -169,6 +170,11 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
 
     private String visitMainMethod(JmmNode node, Void unused) {
+        this.currentMethodNode = node;
+
+        var methodSignature = TypeUtils.getMethodSignature(node);
+        exprVisitor.setCurrentMethodSignature(methodSignature);
+
         StringBuilder code = new StringBuilder(".method public static main(args.array.String).V");
         code.append(L_BRACKET);
 
@@ -192,35 +198,41 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     }
 
     private String visitAssignStmt(JmmNode node, Void unused) {
-
         var rhs = exprVisitor.visit(node.getChild(1));
-
-        StringBuilder code = new StringBuilder();
-
-        // code to compute the children
-        code.append(rhs.getComputation());
-
-        // code to compute self
-        // statement has type of lhs
         var left = node.getChild(0);
+
         Type thisType = types.getExprType(left);
         String typeString = ollirTypes.toOllirType(thisType);
-        var varCode = left.get("name") + typeString;
+        var varName = left.get("name");
 
+        StringBuilder code = new StringBuilder();
+        code.append(rhs.getComputation());
 
-        code.append(varCode);
-        code.append(SPACE);
+        // check if field
+        String methodSignature = TypeUtils.getMethodSignature(currentMethodNode);
+        boolean isField = table.getFields().stream().anyMatch(f -> f.getName().equals(varName));
+        var locals = table.getLocalVariables(methodSignature);
+        if (locals == null) locals = List.of();
+        var params = table.getParameters(methodSignature);
+        if (params == null) params = List.of();
+        boolean isLocal = locals.stream().anyMatch(v -> v.getName().equals(varName));
+        boolean isParam = params.stream().anyMatch(v -> v.getName().equals(varName));
 
-        code.append(ASSIGN);
-        code.append(typeString);
-        code.append(SPACE);
-
-        code.append(rhs.getCode());
-
-        code.append(END_STMT);
+        if (isField && !isLocal && !isParam) {
+            // putfield for field assignment
+            code.append("putfield(this, ")
+                    .append(varName).append(typeString).append(", ")
+                    .append(rhs.getCode()).append(").V;\n");
+        } else {
+            // local/param assignment
+            code.append(varName).append(typeString).append(" ")
+                    .append(ASSIGN).append(typeString).append(" ")
+                    .append(rhs.getCode()).append(END_STMT);
+        }
 
         return code.toString();
     }
+
 
 
     private String visitReturn(JmmNode node, Void unused) {
@@ -258,6 +270,9 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private String visitMethodDecl(JmmNode node, Void unused) {
         this.currentMethodNode = node;
 
+        var methodSignature = TypeUtils.getMethodSignature(node);
+        exprVisitor.setCurrentMethodSignature(methodSignature);
+
         StringBuilder code = new StringBuilder(".method ");
 
         boolean isPublic = node.getBoolean("isPublic", false);
@@ -279,7 +294,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append("(").append(paramsCode).append(")");
 
         // type
-        String methodSignature = TypeUtils.getMethodSignature(node);
         var returnType = table.getReturnType(methodSignature);
         var retType = ollirTypes.toOllirType(returnType);
         code.append(retType);
@@ -315,6 +329,13 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         
         code.append(L_BRACKET);
         code.append(NL);
+
+        for (var field : table.getFields()) {
+            String fieldName = field.getName();
+            String fieldType = ollirTypes.toOllirType(field.getType());
+            code.append(".field public ").append(fieldName).append(fieldType).append(";\n");
+        }
+
         code.append(NL);
 
         code.append(buildConstructor());
