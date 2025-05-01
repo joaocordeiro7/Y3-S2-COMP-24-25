@@ -162,31 +162,57 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
 
 
     private OllirExprResult visitBinExpr(JmmNode node, Void unused) {
+        String op = node.get("op");
 
+        if (!op.equals("&&") && !op.equals("||")) {
+            // normal binary op (like +, -, <, etc)
+            var lhs = visit(node.getChild(0));
+            var rhs = visit(node.getChild(1));
+
+            StringBuilder comp = new StringBuilder();
+            comp.append(lhs.getComputation());
+            comp.append(rhs.getComputation());
+
+            Type type = types.getExprType(node);
+            String ollirType = ollirTypes.toOllirType(type);
+            String temp = ollirTypes.nextTemp();
+
+            comp.append(temp).append(ollirType).append(" := ").append(ollirType).append(" ")
+                    .append(lhs.getCode()).append(" ").append(op).append(ollirType).append(" ")
+                    .append(rhs.getCode()).append(";\n");
+
+            return new OllirExprResult(temp + ollirType, comp);
+        }
+
+        // short-circuit handling for && and ||
         var lhs = visit(node.getChild(0));
         var rhs = visit(node.getChild(1));
+        String resTemp = ollirTypes.nextTemp("bool");
+        String evalRhsLabel = ollirTypes.nextTemp("eval_rhs");
+        String endLabel = ollirTypes.nextTemp("end");
 
-        StringBuilder computation = new StringBuilder();
+        StringBuilder comp = new StringBuilder();
 
-        // compute the children
-        computation.append(lhs.getComputation());
-        computation.append(rhs.getComputation());
+        // Evaluate lhs
+        comp.append(lhs.getComputation());
+        comp.append(resTemp).append(".bool :=.bool ").append(lhs.getCode()).append(";\n");
 
-        // compute self
-        Type resType = types.getExprType(node);
-        String resOllirType = ollirTypes.toOllirType(resType);
-        String code = ollirTypes.nextTemp() + resOllirType;
+        if (op.equals("&&")) {
+            comp.append("if (!.bool ").append(resTemp).append(".bool) goto ").append(endLabel).append(";\n");
+        } else { // op == "||"
+            comp.append("if (.bool ").append(resTemp).append(".bool) goto ").append(endLabel).append(";\n");
+        }
 
-        computation.append(code).append(SPACE)
-                .append(ASSIGN).append(resOllirType).append(SPACE)
-                .append(lhs.getCode()).append(SPACE);
+        // Evaluate rhs
+        comp.append(rhs.getComputation());
+        comp.append(resTemp).append(".bool :=.bool ").append(rhs.getCode()).append(";\n");
 
-        Type type = types.getExprType(node);
-        computation.append(node.get("op")).append(ollirTypes.toOllirType(type)).append(SPACE)
-                .append(rhs.getCode()).append(END_STMT);
+        // End
+        comp.append(endLabel).append(":\n");
 
-        return new OllirExprResult(code, computation);
+        return new OllirExprResult(resTemp + ".bool", comp);
     }
+
 
     private OllirExprResult visitVarRef(JmmNode node, Void unused) {
         var id = node.get("name");
