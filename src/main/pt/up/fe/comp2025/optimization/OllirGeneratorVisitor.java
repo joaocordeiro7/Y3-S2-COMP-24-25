@@ -23,12 +23,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private final String L_BRACKET = " {\n";
     private final String R_BRACKET = "}\n";
 
-
     private final SymbolTable table;
 
     private final TypeUtils types;
     private final OptUtils ollirTypes;
-
 
     private final OllirExprGeneratorVisitor exprVisitor;
 
@@ -39,14 +37,12 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     public OllirGeneratorVisitor(SymbolTable table) {
         this.table = table;
         this.types = new TypeUtils(table);
-        this.ollirTypes = new OptUtils(types);
+        this.ollirTypes = new OptUtils();
         exprVisitor = new OllirExprGeneratorVisitor(table);
     }
 
-
     @Override
     protected void buildVisitor() {
-
         addVisit(PROGRAM, this::visitProgram);
         addVisit(CLASS_DECL, this::visitClass);
         addVisit(METHOD_DECL, this::visitMethodDecl);
@@ -67,15 +63,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var index = exprVisitor.visit(node.getChild(0));
         var value = exprVisitor.visit(node.getChild(1));
 
-        StringBuilder code = new StringBuilder();
-        code.append(index.getComputation());
-        code.append(value.getComputation());
-
-        code.append(arrayName).append("[").append(index.getCode()).append("].i32 :=.i32 ").append(value.getCode()).append(";\n");
-
-        return code.toString();
+        return index.getComputation() +
+                value.getComputation() +
+                arrayName + "[" + index.getCode() + "].i32 :=.i32 " + value.getCode() + ";\n";
     }
-
 
     private String visitWhileStmt(JmmNode node, Void unused) {
         StringBuilder code = new StringBuilder();
@@ -111,7 +102,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         return code.toString();
     }
-
 
     private String visitIfStmt(JmmNode node, Void unused) {
         StringBuilder code = new StringBuilder();
@@ -159,15 +149,12 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private String visitExprStmt(JmmNode node, Void unused) {
         JmmNode expr = node.getChild(0);
 
-        return switch (expr.getKind()) {
-            case "AssignExpr" -> visitAssignStmt(expr, null);
-            default -> {
-                var exprResult = exprVisitor.visit(expr);
-                yield exprResult.getComputation() + exprResult.getCode() + ";\n";
-            }
-        };
-    }
+        if (expr.getKind().equals("AssignExpr"))
+            return visitAssignStmt(expr, null);
 
+        var exprResult = exprVisitor.visit(expr);
+        return exprResult.getComputation() + exprResult.getCode() + ";\n";
+    }
 
     private String visitMainMethod(JmmNode node, Void unused) {
         this.currentMethodNode = node;
@@ -233,8 +220,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         return code.toString();
     }
 
-
-
     private String visitReturn(JmmNode node, Void unused) {
         StringBuilder code = new StringBuilder();
 
@@ -255,17 +240,9 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         return code.toString();
     }
 
-
     private String visitParam(JmmNode node, Void unused) {
-
-        var typeCode = ollirTypes.toOllirType(node.getChild(0));
-        var id = node.get("name");
-
-        String code = id + typeCode;
-
-        return code;
+        return node.get("name") + ollirTypes.toOllirType(node.getChild(0));
     }
-
 
     private String visitMethodDecl(JmmNode node, Void unused) {
         this.currentMethodNode = node;
@@ -315,7 +292,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         return code.toString();
     }
 
-
     private String visitClass(JmmNode node, Void unused) {
 
         StringBuilder code = new StringBuilder();
@@ -360,7 +336,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
                 """.formatted(table.getClassName());
     }
 
-
     private String visitProgram(JmmNode node, Void unused) {
 
         StringBuilder code = new StringBuilder();
@@ -374,10 +349,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     /**
      * Default visitor. Visits every child node and return an empty string.
-     *
-     * @param node
-     * @param unused
-     * @return
      */
     private String defaultVisit(JmmNode node, Void unused) {
 

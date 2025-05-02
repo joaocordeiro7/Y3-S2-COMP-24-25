@@ -117,7 +117,6 @@ public class LivenessAnalyzer {
         } while (changed);
     }
 
-
     public Set<String> getIn(Instruction instr) { return in.get(instr); }
     public Set<String> getOut(Instruction instr) { return out.get(instr); }
     public Set<String> getDef(Instruction instr) { return def.get(instr); }

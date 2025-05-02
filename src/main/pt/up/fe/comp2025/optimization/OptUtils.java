@@ -12,36 +12,23 @@ import static pt.up.fe.comp2025.ast.Kind.*;
  */
 public class OptUtils {
 
-
     private final AccumulatorMap<String> temporaries;
 
-    private final TypeUtils types;
-
-    public OptUtils(TypeUtils types) {
-        this.types = types;
+    public OptUtils() {
         this.temporaries = new AccumulatorMap<>();
     }
 
-
     public String nextTemp() {
-
         return nextTemp("tmp");
     }
 
     public String nextTemp(String prefix) {
-
-        // Subtract 1 because the base is 1
-        var nextTempNum = temporaries.add(prefix) - 1;
-
-        return prefix + nextTempNum;
+        return prefix + (temporaries.add(prefix) - 1);
     }
 
-
     public String toOllirType(JmmNode typeNode) {
-
         TYPE.checkOrThrow(typeNode);
-
-        return toOllirType(types.convertType(typeNode));
+        return toOllirType(TypeUtils.convertType(typeNode));
     }
 
     public String toOllirType(Type type) {
@@ -54,5 +41,4 @@ public class OptUtils {
 
         return (type.isArray() ? ".array." : ".") + baseType;
     }
-
 }

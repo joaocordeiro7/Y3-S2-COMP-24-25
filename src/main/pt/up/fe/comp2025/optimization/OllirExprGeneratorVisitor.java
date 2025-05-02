@@ -15,24 +15,16 @@ import java.util.List;
  */
 public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExprResult> {
 
-    private static final String SPACE = " ";
-    private static final String ASSIGN = ":=";
-    private final String END_STMT = ";\n";
-
-    private final SymbolTable table;
-
     private final TypeUtils types;
+    private final SymbolTable table;
     private final OptUtils ollirTypes;
-
     private String currentMethodSignature;
-
 
     public OllirExprGeneratorVisitor(SymbolTable table) {
         this.table = table;
         this.types = new TypeUtils(table);
-        this.ollirTypes = new OptUtils(types);
+        this.ollirTypes = new OptUtils();
     }
-
 
     @Override
     protected void buildVisitor() {
@@ -160,7 +152,6 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         return new OllirExprResult(code);
     }
 
-
     private OllirExprResult visitBinExpr(JmmNode node, Void unused) {
         String op = node.get("op");
 
@@ -213,7 +204,6 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         return new OllirExprResult(resTemp + ".bool", comp);
     }
 
-
     private OllirExprResult visitVarRef(JmmNode node, Void unused) {
         var id = node.get("name");
         Type type = types.getExprType(node);
@@ -258,21 +248,12 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         return new OllirExprResult(id + ollirType);
     }
 
-
     /**
      * Default visitor. Visits every child node and return an empty result.
      *
-     * @param node
-     * @param unused
-     * @return
      */
     private OllirExprResult defaultVisit(JmmNode node, Void unused) {
-
-        for (var child : node.getChildren()) {
-            visit(child);
-        }
-
+        for (var child : node.getChildren()) visit(child);
         return OllirExprResult.EMPTY;
     }
-
 }

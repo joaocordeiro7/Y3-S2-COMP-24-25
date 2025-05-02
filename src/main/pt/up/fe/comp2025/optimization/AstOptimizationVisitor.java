@@ -22,14 +22,9 @@ public class AstOptimizationVisitor extends AJmmVisitor<Void, Void> {
         }
     }
 
-    private final SymbolTable table;
-    private final TypeUtils types;
-
     Map<String, ConstValue> constants = new HashMap<>();
 
     public AstOptimizationVisitor(SymbolTable table) {
-        this.table = table;
-        this.types = new TypeUtils(table);
         buildVisitor();
     }
 
@@ -47,6 +42,7 @@ public class AstOptimizationVisitor extends AJmmVisitor<Void, Void> {
         addVisit(MAIN_METHOD, this::defaultVisit);
         addVisit(METHOD_DECL, this::defaultVisit);
         addVisit(PROGRAM, this::defaultVisit);
+
         setDefaultVisit(this::defaultVisit);
     }
 

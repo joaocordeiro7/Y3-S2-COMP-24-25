@@ -6,8 +6,9 @@ import org.specs.comp.ollir.Operand;
 import java.util.*;
 
 public class RegisterAllocator {
-    private final InterferenceGraph graph;
+
     private final int maxRegisters;
+    private final InterferenceGraph graph;
     private final Map<String, Integer> registerMap = new HashMap<>();
 
     public RegisterAllocator(InterferenceGraph graph, int maxRegisters) {

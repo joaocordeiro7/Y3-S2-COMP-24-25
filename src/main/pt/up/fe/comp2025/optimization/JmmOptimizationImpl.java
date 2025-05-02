@@ -32,15 +32,10 @@ public class JmmOptimizationImpl implements JmmOptimization {
         var config = semanticsResult.getConfig();
         boolean doOptimize = Boolean.parseBoolean(config.getOrDefault("optimize", "false"));
 
-        if (!doOptimize) {
-            //System.out.println("\nOriginal AST:\n\n" + semanticsResult.getRootNode().toTree());
-            return semanticsResult;
-        }
+        if (!doOptimize) return semanticsResult;
 
         var optimizationVisitor = new AstOptimizationVisitor(semanticsResult.getSymbolTable());
         optimizationVisitor.visit(semanticsResult.getRootNode());
-
-        //System.out.println("\nOptimized AST:\n\n" + semanticsResult.getRootNode().toTree());
 
         return semanticsResult;
     }
@@ -87,5 +82,4 @@ public class JmmOptimizationImpl implements JmmOptimization {
 
         return ollirResult;
     }
-
 }
