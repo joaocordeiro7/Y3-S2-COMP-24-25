@@ -73,7 +73,6 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         String tempIndex = ollirTypes.nextTemp();
         String tempResult = ollirTypes.nextTemp();
         String type = ".i32";
-        String arrayType = ".array.i32";
 
         StringBuilder computation = new StringBuilder();
 
@@ -179,7 +178,6 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         var lhs = visit(node.getChild(0));
         var rhs = visit(node.getChild(1));
         String resTemp = ollirTypes.nextTemp("bool");
-        String evalRhsLabel = ollirTypes.nextTemp("eval_rhs");
         String endLabel = ollirTypes.nextTemp("end");
 
         StringBuilder comp = new StringBuilder();

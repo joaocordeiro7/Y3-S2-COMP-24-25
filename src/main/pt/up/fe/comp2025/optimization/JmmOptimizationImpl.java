@@ -34,7 +34,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
 
         if (!doOptimize) return semanticsResult;
 
-        var optimizationVisitor = new AstOptimizationVisitor(semanticsResult.getSymbolTable());
+        var optimizationVisitor = new AstOptimizationVisitor();
         optimizationVisitor.visit(semanticsResult.getRootNode());
 
         return semanticsResult;

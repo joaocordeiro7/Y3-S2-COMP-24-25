@@ -45,17 +45,6 @@ public class InterferenceGraph {
         return graph.keySet();
     }
 
-    public int getDegree(String var) {
-        return graph.getOrDefault(var, Collections.emptySet()).size();
-    }
-
-    public void printGraph() {
-        System.out.println("\nInterference Graph:");
-        for (var entry : graph.entrySet()) {
-            System.out.println("  " + entry.getKey() + " -> " + entry.getValue());
-        }
-    }
-
     private void addNode(String node) {
         graph.putIfAbsent(node, new HashSet<>());
     }
