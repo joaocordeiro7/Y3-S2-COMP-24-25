@@ -8,6 +8,7 @@ import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp2025.ast.TypeUtils;
 import static pt.up.fe.comp2025.ast.Kind.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -122,23 +123,69 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         StringBuilder computation = new StringBuilder();
         StringBuilder argsCode = new StringBuilder();
 
-        for (int i = 0; i < args.size(); i++) {
-            var argResult = visit(args.get(i));
+        List<OllirExprResult> argResults = new ArrayList<>();
+        for (var arg : args) {
+            var argResult = visit(arg);
             computation.append(argResult.getComputation());
-            argsCode.append(argResult.getCode());
-            if (i < args.size() - 1) argsCode.append(", ");
+            argResults.add(argResult);
         }
 
-        String call;
-        if (table.getImports().contains(caller.get("name"))) {
-            call = "invokestatic(" + caller.get("name") + ", \"" + methodName + "\", " + argsCode + ").V";
+        String callerName;
+        String callerOllirType;
+
+        if (caller.getKind().equals("ThisExpr")) {
+            callerName = "this";
+            callerOllirType = ollirTypes.toOllirType(types.getExprType(caller));
         } else {
-            Type callerType = types.getExprType(caller);
-            String callerOllirType = ollirTypes.toOllirType(callerType);
+            callerName = caller.get("name");
+            callerOllirType = ollirTypes.toOllirType(types.getExprType(caller));
+        }
 
-            String callerName = caller.get("name") + callerOllirType;
+        String signature = types.findMethodSignature(node);
+        boolean isVarargs = signature != null && signature.contains("...");
 
-            call = "invokevirtual(" + callerName + ", \"" + methodName + "\", " + argsCode + ").i32";
+        String call;
+
+        if (table.getImports().contains(callerName)) {
+            for (int i = 0; i < argResults.size(); i++) {
+                argsCode.append(argResults.get(i).getCode());
+                if (i < argResults.size() - 1) argsCode.append(", ");
+            }
+            call = "invokestatic(" + callerName + ", \"" + methodName + "\", " + argsCode + ").V";
+        } else {
+            if (isVarargs) {
+                String arrayTemp = ollirTypes.nextTemp();
+                String arrayType = ".array.i32"; // Update if needed
+
+                computation.append(arrayTemp)
+                        .append(arrayType)
+                        .append(" :=.array.i32 new(array, ")
+                        .append(argResults.size())
+                        .append(".i32).array.i32;\n");
+
+                for (int i = 0; i < argResults.size(); i++) {
+                    computation.append(argResults.get(i).getComputation());
+                    computation.append(arrayTemp)
+                            .append("[")
+                            .append(i)
+                            .append(".i32]")
+                            .append(".i32 :=.i32 ")
+                            .append(argResults.get(i).getCode())
+                            .append(";\n");
+                }
+
+                String resultTemp = ollirTypes.nextTemp();
+                call = resultTemp + ".i32 :=.i32 invokevirtual(" + callerName + callerOllirType + ", \"" + methodName + "\", " + arrayTemp + arrayType + ").i32;\n";
+                computation.append(call);
+                return new OllirExprResult(resultTemp + ".i32", computation);
+
+            } else {
+                for (int i = 0; i < argResults.size(); i++) {
+                    argsCode.append(argResults.get(i).getCode());
+                    if (i < argResults.size() - 1) argsCode.append(", ");
+                }
+                call = "invokevirtual(" + callerName + callerOllirType + ", \"" + methodName + "\", " + argsCode + ").i32";
+            }
         }
 
         return new OllirExprResult(call, computation);

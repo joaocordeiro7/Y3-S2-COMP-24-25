@@ -342,4 +342,30 @@ public class OllirTest {
         CpUtils.assertEquals("Number of array reads", 6, numArrayReads, result);
     }
 
+    @Test
+    public void varargsTest() {
+        var result = getOllirResult("varargs/Varargs.jmm");
+
+        // Verify the class name
+        assertEquals("Class name not what was expected", "Varargs", result.getOllirClass().getClassName());
+
+        // Verify the `sum` method
+        var sumMethod = CpUtils.getMethod(result, "sum");
+        assertNotNull("Could not find method 'sum'", sumMethod);
+
+        // Check if the method has a varargs parameter
+        var params = sumMethod.getParams();
+        assertEquals("Expected one parameter in 'sum' method", 1, params.size());
+        assertTrue("Parameter should be a varargs", sumMethod.isVarargs());
+
+        // Verify the `run` method
+        var runMethod = CpUtils.getMethod(result, "run");
+        assertNotNull("Could not find method 'run'", runMethod);
+
+        // Check if the `run` method calls `sum` with the correct arguments
+        var callInst = CpUtils.assertInstExists(CallInstruction.class, runMethod, result);
+        assertTrue("Expected a call to 'sum' in 'run' method", callInst.stream()
+                .anyMatch(call -> call.getMethodName().equals("sum") && call.getOperands().size() == 3));
+    }
+
 }

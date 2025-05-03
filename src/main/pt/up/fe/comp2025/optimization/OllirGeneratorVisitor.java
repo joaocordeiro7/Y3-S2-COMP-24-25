@@ -253,9 +253,14 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         StringBuilder code = new StringBuilder(".method ");
 
         boolean isPublic = node.getBoolean("isPublic", false);
+        boolean isVarargs = node.getBoolean("isVarargs", false);
 
         if (isPublic) {
             code.append("public ");
+        }
+
+        if (isVarargs) {
+            code.append("varargs ");
         }
 
         // name

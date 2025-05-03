@@ -1,0 +1,9 @@
+    class Varargs {
+        int sum(int... nums) {
+            return 0;
+        }
+
+        int run() {
+            return this.sum(1, 2, 3);
+        }
+    }
