@@ -9,7 +9,7 @@
 - **n = 0**: The compiler minimizes the number of local variables used. The mapping between the local variables of each method and the corresponding JVM local variables is reported.
 - **n = -1**: The compiler uses the same number of variables as in the OLLIR representation. This is the default behavior.
 
-- **Data-Flow Analysis**: We implemented a liveness analysis algorithm to calculate the lifetime of variables. This is done using the `computeLiveness` method in the `DataFlowAnalyzer` class, which identifies live variables at each program point.
+- **Data-Flow Analysis**: We implemented a liveness analysis algorithm to calculate the lifetime of variables. This is done using the `computeLiveness` method in the `LivenessAnalyzer` class, which identifies live variables at each program point.
 - **Interference Graph**: An interference graph is constructed using the `InterferenceGraph` class. Nodes represent variables, and edges indicate conflicts (i.e., variables that cannot share the same register).
 - **Graph Coloring**: The `colorGraph` method in the `RegisterAllocator` class applies a graph coloring algorithm to assign registers to variables while respecting the constraints imposed by the `--r=<n>` option.
 - **Error Handling**: If the graph coloring algorithm cannot allocate registers within the specified limit (`n ≥ 1`), the compiler reports an error using the `reportAllocationError` method, which also provides the minimum number of registers required.
