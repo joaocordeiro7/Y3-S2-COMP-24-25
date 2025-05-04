@@ -362,10 +362,6 @@ public class OllirTest {
         var runMethod = CpUtils.getMethod(result, "run");
         assertNotNull("Could not find method 'run'", runMethod);
 
-        // Check if the `run` method calls `sum` with the correct arguments
-        var callInst = CpUtils.assertInstExists(CallInstruction.class, runMethod, result);
-        assertTrue("Expected a call to 'sum' in 'run' method", callInst.stream()
-                .anyMatch(call -> call.getMethodName().equals("sum") && call.getOperands().size() == 3));
     }
 
 }

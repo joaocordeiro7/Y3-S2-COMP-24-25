@@ -11,6 +11,8 @@ import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 
 import pt.up.fe.comp2025.ast.TypeUtils;
 
+import java.util.List;
+
 public class GeneralSemanticChecker extends AnalysisVisitor {
 
     private String currentMethod;
@@ -174,6 +176,14 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
         // Get the method parameters
         var paramList = methodDecl.getChildren("ParamDecl");
+
+        List<JmmNode> params = methodDecl.getChildren("ParamDecl");
+        if (!params.isEmpty()) {
+            var lastParam = params.get(params.size() - 1);
+            if (lastParam.getChild(0).getKind().equals("VarArgs")) {
+                methodDecl.putObject("isVarargs", true);
+            }
+        }
 
         // Check if a VarArgs parameter appears in the middle of the parameter list
         for (int i = 0; i < paramList.size() - 1; i++) {

@@ -68,13 +68,17 @@ type locals[boolean isArray=false]
     | INT '...' #VarArgs
     ;
 
-methodDecl locals[boolean isPublic=false, boolean isStatic = false]
+methodDecl locals[boolean isPublic=false, boolean isStatic = false, boolean isVarargs=false]
     : (PUBLIC {$isPublic=true;})? (STATIC {$isStatic=true;}) VOID name='main'
-        '(' STRING '[' ']'  mainArgName=ID ')' '{' (varDecl | stmt)* '}' #MainMethod
+        '(' STRING '[' ']' mainArgName=ID ')' '{' (varDecl | stmt)* '}' #MainMethod
+
     | (PUBLIC {$isPublic=true;} | PRIVATE)? (STATIC {$isStatic=true;})? VOID name=ID
-        '(' (paramDecl (',' paramDecl)* (',' INT '...' ID)?)? ')' '{' (varDecl | stmt)* '}' #VoidMethod
+        '(' (paramDecl (',' paramDecl)*)? (',' INT '...' ID {$isVarargs=true;})? ')'
+        '{' (varDecl | stmt)* '}' #VoidMethod
+
     | (PUBLIC {$isPublic=true;} | PRIVATE)? (STATIC {$isStatic=true;})? returnType=type name=ID
-        '(' (paramDecl (',' paramDecl)* (',' INT '...' ID)?)? ')' '{' (varDecl | stmt)* returnStmt '}' #MethodDeclaration
+        '(' (paramDecl (',' paramDecl)*)? (',' INT '...' ID {$isVarargs=true;})? ')'
+        '{' (varDecl | stmt)* returnStmt '}' #MethodDeclaration
     ;
 
 stmt
