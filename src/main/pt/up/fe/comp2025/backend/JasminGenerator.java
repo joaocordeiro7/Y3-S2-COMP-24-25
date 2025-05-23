@@ -4,10 +4,8 @@ import org.specs.comp.ollir.ClassUnit;
 import org.specs.comp.ollir.LiteralElement;
 import org.specs.comp.ollir.Method;
 import org.specs.comp.ollir.Operand;
-import org.specs.comp.ollir.inst.AssignInstruction;
-import org.specs.comp.ollir.inst.BinaryOpInstruction;
-import org.specs.comp.ollir.inst.ReturnInstruction;
-import org.specs.comp.ollir.inst.SingleOpInstruction;
+import org.specs.comp.ollir.inst.*;
+import org.specs.comp.ollir.InstructionType;
 import org.specs.comp.ollir.tree.TreeNode;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
 import pt.up.fe.comp.jmm.report.Report;
@@ -59,6 +57,13 @@ public class JasminGenerator {
         generators.put(Operand.class, this::generateOperand);
         generators.put(BinaryOpInstruction.class, this::generateBinaryOp);
         generators.put(ReturnInstruction.class, this::generateReturn);
+        generators.put(CallInstruction.class, this::generateCall);
+        generators.put(NewInstruction.class, this::generateNewInstruction);
+        generators.put(PutFieldInstruction.class, this::generatePutField);
+        generators.put(GetFieldInstruction.class, this::generateGetField);
+        generators.put(SingleOpCondInstruction.class, this::generateSingleOpCond);
+        generators.put(GotoInstruction.class, this::generateGoto);
+
     }
 
     private String apply(TreeNode node) {
@@ -87,6 +92,138 @@ public class JasminGenerator {
         return code;
     }
 
+    private String generateGoto(GotoInstruction inst) {
+        return "goto " + inst.getLabel() + NL;
+    }
+
+    private String generateSingleOpCond(SingleOpCondInstruction inst) {
+        var code = new StringBuilder();
+        // Load the operand (should be boolean)
+        code.append(apply(inst.getCondition()));
+        // Jasmin expects 0=false, nonzero=true, so use ifne (if not equal to zero)
+        code.append("ifne ").append(inst.getLabel()).append(NL);
+        return code.toString();
+    }
+
+    private String generateGetField(GetFieldInstruction inst) {
+        var code = new StringBuilder();
+
+        // Load object reference (e.g., 'this')
+        code.append(apply(inst.getObject()));
+
+        // Get field name and type
+        String fieldName = inst.getField().getName();
+        String fieldType = types.getJasminType(inst.getField().getType());
+
+        // Get class name
+        String className = ollirResult.getOllirClass().getClassName();
+
+        code.append("getfield ")
+                .append(className)
+                .append("/")
+                .append(fieldName)
+                .append(" ")
+                .append(fieldType)
+                .append(NL);
+
+        return code.toString();
+    }
+
+    private String generatePutField(PutFieldInstruction inst) {
+        var code = new StringBuilder();
+
+        // Load object reference (e.g., 'this')
+        code.append(apply(inst.getObject()));
+
+        // Load value to store
+        code.append(apply(inst.getOperands().get(2)));
+
+        // Get field name and type
+        String fieldName = inst.getField().getName();
+        String fieldType = types.getJasminType(inst.getField().getType());
+
+        // Get class name
+        String className = ollirResult.getOllirClass().getClassName();
+
+        code.append("putfield ")
+                .append(className)
+                .append("/")
+                .append(fieldName)
+                .append(" ")
+                .append(fieldType)
+                .append(NL);
+
+        return code.toString();
+    }
+
+    private String generateNewInstruction(NewInstruction newInst) {
+        // The caller holds the class name for the new instruction
+        var caller = newInst.getCaller();
+        String className;
+        if (caller instanceof Operand operand) {
+            className = operand.getName();
+        } else {
+            throw new NotImplementedException("Expected Operand as caller in NewInstruction");
+        }
+
+        return "new " + className.replace('.', '/') + NL + "dup" + NL;
+    }
+
+    private String generateCall(CallInstruction call) {
+        var code = new StringBuilder();
+
+        String ownerClass;
+        String methodName;
+        String invokeInstr;
+
+        if (call instanceof InvokeVirtualInstruction || call instanceof InvokeSpecialInstruction) {
+            // Load object reference
+            code.append(apply(call.getCaller()));
+            Operand callerOperand = (Operand) call.getCaller();
+            ownerClass = ((org.specs.comp.ollir.type.ClassType) callerOperand.getType()).getName();
+            invokeInstr = call instanceof InvokeVirtualInstruction ? "invokevirtual" : "invokespecial";
+        } else if (call instanceof InvokeStaticInstruction) {
+            Operand callerOperand = (Operand) call.getCaller();
+            ownerClass = ((org.specs.comp.ollir.type.ClassType) callerOperand.getType()).getName();
+            invokeInstr = "invokestatic";
+        } else if (call instanceof ArrayLengthInstruction) {
+            code.append("arraylength").append(NL);
+            return code.toString();
+        } else if (call instanceof NewInstruction) {
+            // Already handled in generateNewInstruction
+            return generateNewInstruction((NewInstruction) call);
+        } else {
+            throw new NotImplementedException(call.getClass());
+        }
+
+        // Get method name
+        if (call.getMethodName() instanceof LiteralElement literal) {
+            methodName = literal.getLiteral();
+        } else {
+            throw new NotImplementedException("Method name is not a LiteralElement");
+        }
+
+        // Load arguments
+        for (var arg : call.getArguments()) {
+            code.append(apply(arg));
+        }
+
+        // Build method signature
+        String params = call.getArguments().stream()
+                .map(a -> types.getJasminType(a.getType()))
+                .collect(Collectors.joining());
+        String returnType = types.getJasminType(call.getReturnType());
+
+        code.append("%s %s/%s(%s)%s".formatted(
+                invokeInstr,
+                ownerClass.replace('.', '/'),
+                methodName,
+                params,
+                returnType
+        )).append(NL);
+
+        return code.toString();
+    }
 
     private String generateClassUnit(ClassUnit classUnit) {
 
@@ -130,66 +267,93 @@ public class JasminGenerator {
 
 
     private String generateMethod(Method method) {
-        //System.out.println("STARTING METHOD " + method.getMethodName());
-        // set method
         currentMethod = method;
 
         var code = new StringBuilder();
 
-        // calculate modifier
-        var modifier = types.getModifier(method.getMethodAccessModifier());
-
         var methodName = method.getMethodName();
+        var params = method.getParams().stream()
+                .map(p -> types.getJasminType(p.getType()))
+                .collect(Collectors.joining());
+        var returnType = types.getJasminType(method.getReturnType());
+        String signature = "(" + params + ")" + returnType;
 
-        // TODO: Hardcoded param types and return type, needs to be expanded
-        var params = "I";
-        var returnType = "I";
+        String modifiers = "public";
+        if (method.isStaticMethod()) {
+            modifiers += " static";
+        }
 
-        code.append("\n.method ").append(modifier)
-                .append(methodName)
-                .append("(" + params + ")" + returnType).append(NL);
+        code.append("\n.method ").append(modifiers).append(" ").append(methodName).append(signature).append(NL);
 
-        // Add limits
-        code.append(TAB).append(".limit stack 99").append(NL);
-        code.append(TAB).append(".limit locals 99").append(NL);
+        // Compute .limit locals
+        int maxLocal = 0;
+        for (var entry : method.getVarTable().entrySet()) {
+            int index = entry.getValue().getVirtualReg();
+            if (index > maxLocal) maxLocal = index;
+        }
+        maxLocal += 1; // Locals are 0-indexed
 
-        for (var inst : method.getInstructions()) {
+        // Compute .limit stack (for now, use a small constant, e.g., 2, until you implement full analysis)
+        int maxStack = 2;
+
+        code.append(TAB).append(".limit stack ").append(maxStack).append(NL);
+        code.append(TAB).append(".limit locals ").append(maxLocal).append(NL);
+
+        boolean hasCode = false;
+
+        for (Instruction inst : method.getInstructions()) {
+            if (inst.getInstType() == InstructionType.NOPER) {
+                String label = inst.toString().replace("Inst: ", "").trim();
+                code.append(label).append(":").append(NL);
+                continue;
+            }
+
+            hasCode = true;
             var instCode = StringLines.getLines(apply(inst)).stream()
                     .collect(Collectors.joining(NL + TAB, TAB, NL));
-
             code.append(instCode);
+        }
+
+        // Fallback: if no code emitted, ensure a valid return exists
+        if (!hasCode) {
+            switch (types.getJasminType(method.getReturnType())) {
+                case "V" -> code.append(TAB).append("return").append(NL);
+                case "I", "Z" -> {
+                    code.append(TAB).append("iconst_0").append(NL);
+                    code.append(TAB).append("ireturn").append(NL);
+                }
+                default -> {
+                    code.append(TAB).append("aconst_null").append(NL);
+                    code.append(TAB).append("areturn").append(NL);
+                }
+            }
         }
 
         code.append(".end method\n");
 
-        // unset method
         currentMethod = null;
-        //System.out.println("ENDING METHOD " + method.getMethodName());
         return code.toString();
     }
 
     private String generateAssign(AssignInstruction assign) {
         var code = new StringBuilder();
-
-        // generate code for loading what's on the right
         code.append(apply(assign.getRhs()));
 
-        // store value in the stack in destination
         var lhs = assign.getDest();
-
         if (!(lhs instanceof Operand)) {
             throw new NotImplementedException(lhs.getClass());
         }
-
         var operand = (Operand) lhs;
-
-        // get register
         var reg = currentMethod.getVarTable().get(operand.getName());
+        var type = operand.getType();
 
-
-        // TODO: Hardcoded for int type, needs to be expanded
-        code.append("istore ").append(reg.getVirtualReg()).append(NL);
-
+        String instr;
+        if (type instanceof org.specs.comp.ollir.type.ArrayType || type instanceof org.specs.comp.ollir.type.ClassType) {
+            instr = "astore";
+        } else {
+            instr = "istore";
+        }
+        code.append(instr).append(" ").append(reg.getVirtualReg()).append(NL);
         return code.toString();
     }
 
@@ -198,15 +362,26 @@ public class JasminGenerator {
     }
 
     private String generateLiteral(LiteralElement literal) {
-        return "ldc " + literal.getLiteral() + NL;
+        try {
+            int value = Integer.parseInt(literal.getLiteral());
+            return types.getIntConstInstruction(value) + NL;
+        } catch (NumberFormatException e) {
+            // For non-integer literals (e.g., strings)
+            return "ldc " + literal.getLiteral() + NL;
+        }
     }
 
     private String generateOperand(Operand operand) {
-        // get register
         var reg = currentMethod.getVarTable().get(operand.getName());
+        var type = operand.getType();
 
-        // TODO: Hardcoded for int type, needs to be expanded
-        return "iload " + reg.getVirtualReg() + NL;
+        String instr;
+        if (type instanceof org.specs.comp.ollir.type.ArrayType || type instanceof org.specs.comp.ollir.type.ClassType) {
+            instr = "aload";
+        } else {
+            instr = "iload";
+        }
+        return instr + " " + reg.getVirtualReg() + NL;
     }
 
     private String generateBinaryOp(BinaryOpInstruction binaryOp) {
@@ -234,8 +409,24 @@ public class JasminGenerator {
     private String generateReturn(ReturnInstruction returnInst) {
         var code = new StringBuilder();
 
-        // TODO: Hardcoded for int type, needs to be expanded
-        code.append("ireturn").append(NL);
+        var exprOpt = returnInst.getOperand();
+        if (exprOpt.isPresent()) {
+            var expr = exprOpt.get();
+            code.append(apply(expr));
+            var type = returnInst.getReturnType();
+            var jasminType = types.getJasminType(type);
+
+            if (jasminType.equals("I") || jasminType.equals("Z")) {
+                code.append("ireturn").append(NL);
+            } else if (jasminType.equals("V")) {
+                code.append("return").append(NL);
+            } else {
+                code.append("areturn").append(NL);
+            }
+        } else {
+            // void return
+            code.append("return").append(NL);
+        }
 
         return code.toString();
     }
