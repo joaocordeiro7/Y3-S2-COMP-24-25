@@ -1,11 +1,7 @@
 package pt.up.fe.comp2025.backend;
 
-import org.specs.comp.ollir.ClassUnit;
-import org.specs.comp.ollir.LiteralElement;
-import org.specs.comp.ollir.Method;
-import org.specs.comp.ollir.Operand;
+import org.specs.comp.ollir.*;
 import org.specs.comp.ollir.inst.*;
-import org.specs.comp.ollir.InstructionType;
 import org.specs.comp.ollir.tree.TreeNode;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
 import pt.up.fe.comp.jmm.report.Report;
@@ -14,8 +10,12 @@ import pt.up.fe.specs.util.exceptions.NotImplementedException;
 import pt.up.fe.specs.util.utilities.StringLines;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
+
+import static org.specs.comp.ollir.OperationType.LTH;
 
 /**
  * Generates Jasmin code from an OllirResult.
@@ -38,6 +38,8 @@ public class JasminGenerator {
     private final JasminUtils types;
 
     private final FunctionClassMap<TreeNode, String> generators;
+
+    int labelCounter = 0;
 
     public JasminGenerator(OllirResult ollirResult) {
         this.ollirResult = ollirResult;
@@ -63,6 +65,7 @@ public class JasminGenerator {
         generators.put(GetFieldInstruction.class, this::generateGetField);
         generators.put(SingleOpCondInstruction.class, this::generateSingleOpCond);
         generators.put(GotoInstruction.class, this::generateGoto);
+        generators.put(OpCondInstruction.class, this::generateOpCond);
 
     }
 
@@ -91,9 +94,29 @@ public class JasminGenerator {
 
         return code;
     }
-
     private String generateGoto(GotoInstruction inst) {
         return "goto " + inst.getLabel() + NL;
+    }
+
+    private String generateOpCond(OpCondInstruction inst) {
+        var code = new StringBuilder();
+        // Load left and right operands
+        code.append(apply(inst.getOperands().get(0)));
+        code.append(apply(inst.getOperands().get(1)));
+
+        // Choose the correct Jasmin conditional jump
+        String op;
+        switch (inst.getCondition().getOperation().getOpType()) {
+            case LTH -> op = "if_icmplt";
+            case GTH -> op = "if_icmpgt";
+            case EQ  -> op = "if_icmpeq";
+            case NEQ -> op = "if_icmpne";
+            case GTE -> op = "if_icmpge";
+            case LTE -> op = "if_icmple";
+            default -> throw new NotImplementedException(inst.getCondition().getOperation().getOpType());
+        }
+        code.append(op).append(" ").append(inst.getLabel()).append("\n");
+        return code.toString();
     }
 
     private String generateSingleOpCond(SingleOpCondInstruction inst) {
@@ -183,8 +206,23 @@ public class JasminGenerator {
             ownerClass = ((org.specs.comp.ollir.type.ClassType) callerOperand.getType()).getName();
             invokeInstr = call instanceof InvokeVirtualInstruction ? "invokevirtual" : "invokespecial";
         } else if (call instanceof InvokeStaticInstruction) {
-            Operand callerOperand = (Operand) call.getCaller();
-            ownerClass = ((org.specs.comp.ollir.type.ClassType) callerOperand.getType()).getName();
+            // Get method name
+            if (call.getMethodName() instanceof LiteralElement literal) {
+                methodName = literal.getLiteral();
+            } else {
+                throw new NotImplementedException(call.getMethodName().getClass());
+            }
+
+            // Special case for io.print
+            if (call.getCaller() instanceof Operand operand
+                    && operand.getName().equals("io")
+                    && methodName.equals("print")) {
+                ownerClass = "io";
+            } else if (call.getCaller() instanceof Operand operand) {
+                ownerClass = operand.getName();
+            } else {
+                throw new NotImplementedException(call.getCaller().getClass());
+            }
             invokeInstr = "invokestatic";
         } else if (call instanceof ArrayLengthInstruction) {
             code.append("arraylength").append(NL);
@@ -294,7 +332,7 @@ public class JasminGenerator {
         maxLocal += 1; // Locals are 0-indexed
 
         // Compute .limit stack (for now, use a small constant, e.g., 2, until you implement full analysis)
-        int maxStack = 2;
+        int maxStack = 32;
 
         code.append(TAB).append(".limit stack ").append(maxStack).append(NL);
         code.append(TAB).append(".limit locals ").append(maxLocal).append(NL);
@@ -302,9 +340,13 @@ public class JasminGenerator {
         boolean hasCode = false;
 
         for (Instruction inst : method.getInstructions()) {
+            // Emit all labels for this instruction
+            for (String lbl : method.getLabels(inst)) {
+                code.append(TAB).append(lbl).append(":").append(NL);
+            }
+
+            // Skip NOPER instructions (they are just label placeholders)
             if (inst.getInstType() == InstructionType.NOPER) {
-                String label = inst.toString().replace("Inst: ", "").trim();
-                code.append(label).append(":").append(NL);
                 continue;
             }
 
@@ -391,17 +433,24 @@ public class JasminGenerator {
         code.append(apply(binaryOp.getLeftOperand()));
         code.append(apply(binaryOp.getRightOperand()));
 
-        // TODO: Hardcoded for int type, needs to be expanded
-        var typePrefix = "i";
+        var opType = binaryOp.getOperation().getOpType();
 
-        // apply operation
-        var op = switch (binaryOp.getOperation().getOpType()) {
-            case ADD -> "add";
-            case MUL -> "mul";
-            default -> throw new NotImplementedException(binaryOp.getOperation().getOpType());
-        };
-
-        code.append(typePrefix + op).append(NL);
+        switch (opType) {
+            case ADD -> code.append("iadd\n");
+            case MUL -> code.append("imul\n");
+            case LTH -> {
+                // Compare and push 1 if less, 0 otherwise
+                String trueLabel = "lt_true_" + System.identityHashCode(binaryOp);
+                String endLabel = "lt_end_" + System.identityHashCode(binaryOp);
+                code.append("if_icmplt ").append(trueLabel).append("\n");
+                code.append("iconst_0\n");
+                code.append("goto ").append(endLabel).append("\n");
+                code.append(trueLabel).append(":\n");
+                code.append("iconst_1\n");
+                code.append(endLabel).append(":\n");
+            }
+            default -> throw new NotImplementedException(opType);
+        }
 
         return code.toString();
     }
