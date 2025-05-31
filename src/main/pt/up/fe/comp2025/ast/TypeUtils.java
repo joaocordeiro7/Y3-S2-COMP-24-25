@@ -127,7 +127,7 @@ public class TypeUtils {
         var objectType = getExprType(methodCall.getChild(0));
 
         if (table.getImports().contains(objectType.getName())) return new Type("imported", false);
-        if (table.getClassName().equals(objectType.getName()) && (!table.getSuper().isBlank())) return new Type("imported", false);
+        if (table.getClassName().equals(objectType.getName()) && (!(table.getSuper() == null))) return new Type("imported", false);
 
         return new Type("unknown", false);
     }

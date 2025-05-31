@@ -45,6 +45,17 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         // Get the variable name
         var varName = varDecl.get("name");
 
+        // Check if the variable is of type void
+        if (varDecl.getChild(0).getKind().equals("VoidType")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    varDecl.getLine(),
+                    varDecl.getColumn(),
+                    "Variable cannot be of type void.",
+                    null)
+            );
+        }
+
         // Check if the variable name is a reserved keyword
         if (TypeUtils.isReservedKeyword(varName)) {
             addReport(Report.newError(
@@ -242,17 +253,6 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             );
         }
 
-        // Check if condition is always true
-        if (condition.getKind().equals("BooleanLiteral") && condition.get("value").equals("true")) {
-            addReport(Report.newWarn(
-                    Stage.SEMANTIC,
-                    condition.getLine(),
-                    condition.getColumn(),
-                    "If statement condition is always true.",
-                    null)
-            );
-        }
-
         return null;
     }
 
@@ -315,6 +315,34 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
     private Void visitReturnStmt(JmmNode returnStmt, SymbolTable table) {
         // Check if the return statement is inside a method
         SpecsCheck.checkNotNull(currentMethod, () -> "Expected current method to be set");
+
+        // Check if return statement is empty and method is void
+        boolean hasReturnExpr = !returnStmt.getChildren().isEmpty();
+        boolean isVoidMethod = table.getReturnType(currentMethod).getName().equals("void");
+
+        if (isVoidMethod) {
+            if (hasReturnExpr) {
+                // If the method is void, it cannot have a return statement with an expression
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Void method cannot have a return statement with an expression.",
+                        null)
+                );
+            }
+            return null;
+        } else if (!hasReturnExpr) {
+            // If the method is not void, it must have a return statement with an expression
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    returnStmt.getLine(),
+                    returnStmt.getColumn(),
+                    "Non-void method must have a return statement with an expression.",
+                    null)
+            );
+            return null;
+        }
 
         // Check for multiple return statements in a method
         boolean inConditional = false;
