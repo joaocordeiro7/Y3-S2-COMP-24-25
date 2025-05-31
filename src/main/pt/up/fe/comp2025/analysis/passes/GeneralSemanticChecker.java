@@ -231,7 +231,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
         // Check if the "then" statements is present
         if (thenStmt.getChildren().isEmpty()) {
-            addReport(Report.newError(
+            addReport(Report.newWarn(
                     Stage.SEMANTIC,
                     ifStmt.getLine(),
                     ifStmt.getColumn(),
