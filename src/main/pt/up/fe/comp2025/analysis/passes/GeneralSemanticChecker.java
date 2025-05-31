@@ -1,5 +1,6 @@
 package pt.up.fe.comp2025.analysis.passes;
 
+import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp2025.analysis.AnalysisVisitor;
 import pt.up.fe.comp2025.ast.Kind;
 import pt.up.fe.specs.util.SpecsCheck;
@@ -23,9 +24,10 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         // Variable Declaration
         addVisit(Kind.PARAM_DECL, this::visitVarDeclStmt);
         addVisit(Kind.VAR_DECL_STMT, this::visitVarDeclStmt);
+        addVisit(Kind.ASSIGN_STMT, this::visitVarDeclStmt);
         // Assignments
-        addVisit(Kind.ASSIGN_EXPR, this::visitAssignment);
         addVisit(Kind.ASSIGN_STMT, this::visitAssignment);
+        addVisit(Kind.ASSIGN_EXPR, this::visitAssignment);
         addVisit(Kind.ARRAY_ASSIGN, this::visitArrayAssignStmt);
         // Method Declaration
         addVisit(Kind.METHOD_DECL, this::visitMethodDecl);
@@ -88,7 +90,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             Type arrayType = TU.getExprType(arrayNode);
 
             // Ensure the array type matches the variable type
-            if (!arrayType.getName().equals(varType.getName()) || !arrayType.isArray()) {
+            if (!arrayType.getName().equals("int") || !arrayType.isArray()) {
                 addReport(Report.newError(
                         Stage.SEMANTIC,
                         assignStmt.getLine(),
@@ -144,6 +146,116 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
     // 🔍 Check array assignments
     private Void visitArrayAssignStmt(JmmNode arrayAssign, SymbolTable table) {
+        Symbol arraySymbol = null;
+        String arrayName = arrayAssign.get("array");
+
+        // Check in the fields, parameters and local variables if the array is declared
+        if (table.getParameters(currentMethod).stream().anyMatch(param -> param.getName().equals(arrayAssign.get("array")))) {
+            arraySymbol = table.getParameters(currentMethod).stream()
+                    .filter(param -> param.getName().equals(arrayName))
+                    .findFirst().orElse(null);
+        } else if (table.getLocalVariables(currentMethod).stream().anyMatch(varDecl -> varDecl.getName().equals(arrayName))) {
+            arraySymbol = table.getLocalVariables(currentMethod).stream()
+                    .filter(varDecl -> varDecl.getName().equals(arrayName))
+                    .findFirst().orElse(null);
+        } else if (table.getFields().stream().anyMatch(field -> field.getName().equals(arrayName))) {
+            arraySymbol = table.getFields().stream()
+                    .filter(field -> field.getName().equals(arrayName))
+                    .findFirst().orElse(null);
+        }
+
+        // If the array is not declared, report an error
+        if (arraySymbol == null) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAssign.getLine(),
+                    arrayAssign.getColumn(),
+                    "Array '" + arrayName + "' is not declared.",
+                    null
+            ));
+            return null;
+        }
+
+        // Check if the array variable is of array type
+        if (!arraySymbol.getType().isArray()) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAssign.getLine(),
+                    arrayAssign.getColumn(),
+                    "Variable '" + arrayName + "' is not an array.",
+                    null
+            ));
+            return null;
+        }
+
+        // Check if the array is an integer array
+        if (!arraySymbol.getType().getName().equals("int")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAssign.getLine(),
+                    arrayAssign.getColumn(),
+                    "Array '" + arrayName + "' must be an integer array.",
+                    null
+            ));
+            return null;
+        }
+
+        JmmNode arrayIndex = arrayAssign.getChild(0);
+        JmmNode assignExpr = arrayAssign.getChild(1);
+
+        TypeUtils TU = new TypeUtils(table);
+
+        Type indexType = TU.getExprType(arrayIndex);
+        Type exprType = TU.getExprType(assignExpr);
+
+        // Check if the index is an integer
+        if (!indexType.getName().equals("int")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAssign.getLine(),
+                    arrayAssign.getColumn(),
+                    "Array index must be an integer.",
+                    null)
+            );
+        } else if (arrayIndex.hasAttribute("intValue")) { // :/
+            int indexValue = Integer.parseInt(arrayIndex.get("intValue"));
+            if (indexValue < 0) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        arrayAssign.getLine(),
+                        arrayAssign.getColumn(),
+                        "Array index cannot be negative.",
+                        null)
+                );
+            }
+        }
+
+        // Assume that imported material is error free
+        if (exprType.getName().equals("imported") && assignExpr.getKind().equals("MethodCall")) return null;
+
+        // Check if the expression is an array
+        if (exprType.isArray()) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAssign.getLine(),
+                    arrayAssign.getColumn(),
+                    "Cannot assign an array to an array element.",
+                    null)
+            );
+            return null;
+        }
+
+        // Check if the assignment expression is of integer type
+        if (!exprType.getName().equals("int")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    arrayAssign.getLine(),
+                    arrayAssign.getColumn(),
+                    "Cannot assign a value of type '" + exprType.getName() + "' to an array element.",
+                    null)
+            );
+        }
+
         return null;
     }
 
@@ -297,17 +409,6 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             );
         }
 
-        // Check if condition is always true
-        if (condition.getKind().equals("BooleanLiteral") && condition.get("value").equals("true")) {
-            addReport(Report.newWarn(
-                    Stage.SEMANTIC,
-                    condition.getLine(),
-                    condition.getColumn(),
-                    "While loop condition is always true.",
-                    null)
-            );
-        }
-
         return null;
     }
 
@@ -348,8 +449,9 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         boolean inConditional = false;
         JmmNode parentNode = returnStmt.getParent();
         while (parentNode != null &&
-                !parentNode.getKind().equals("MethodDeclaration") &&
-                !parentNode.getKind().equals("MainMethod")) {
+               !parentNode.getKind().equals("MethodDeclaration") &&
+               !parentNode.getKind().equals("VoidMethod") &&
+               !parentNode.getKind().equals("MainMethod")) {
             if (parentNode.getKind().equals("IfStmt") || parentNode.getKind().equals("WhileStmt")) {
                 inConditional = true;
                 break;
@@ -431,19 +533,8 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
             );
         }
 
-        // Get parent method declaration node
-        JmmNode parentNode = thisExpr.getParent();
-        do {
-            if (parentNode.getKind().equals("MethodDeclaration") ||
-                parentNode.getKind().equals("MainMethod")) break;
-            parentNode = parentNode.getParent();
-        } while (parentNode != null);
-
-        // MethodDecl must be found
-        assert parentNode != null;
-
         // Check if method is static
-        if (parentNode.get("isStatic").equals("true")) {
+        if (TypeUtils.isMethodStatic(thisExpr)) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     thisExpr.getLine(),
@@ -462,27 +553,6 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
         SpecsCheck.checkNotNull(currentMethod, () -> "Expected current method to be set");
 
         String varName = varRefExpr.get("name");
-
-        // Check if the current method is static
-        JmmNode currentMethodNode = varRefExpr;
-        while (currentMethodNode != null &&
-                !currentMethodNode.getKind().equals("MethodDeclaration") &&
-                !currentMethodNode.getKind().equals("MainMethod")) {
-            currentMethodNode = currentMethodNode.getParent();
-        }
-        boolean isStatic = currentMethodNode != null &&
-                currentMethodNode.hasAttribute("isStatic") &&
-                currentMethodNode.get("isStatic").equals("true");
-
-        if (isStatic && table.getFields().stream().anyMatch(field -> field.getName().equals(varName))) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    varRefExpr.getLine(),
-                    varRefExpr.getColumn(),
-                    "Cannot access a field '" + varName + "' from a static method.",
-                    null)
-            );
-        }
 
         // Check if variable is a library import
         for (String importName : table.getImports()) {
@@ -505,6 +575,17 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
                 "Variable '" + varName + "' does not exist.",
                 null)
         );
+
+        // Check if the current method is static and the variable is a field
+        if (TypeUtils.isMethodStatic(varRefExpr) && table.getFields().stream().anyMatch(field -> field.getName().equals(varName))) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    varRefExpr.getLine(),
+                    varRefExpr.getColumn(),
+                    "Cannot access a field '" + varName + "' from a static method.",
+                    null)
+            );
+        }
 
         return null;
     }
