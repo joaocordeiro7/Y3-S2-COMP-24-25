@@ -80,21 +80,21 @@ public class ExpressionChecker extends AnalysisVisitor {
         return null;
     }
 
-    // 🔍 Check new object expressions
+    // 🔍 Check object creation expressions
     private Void visitNewObjectExpr(JmmNode newObjectExpr, SymbolTable table) {
         String className = newObjectExpr.get("className");
 
         // Check if object is of the file's class
         if (table.getClassName().equals(className)) return null;
 
+        // Check if object is of the superclass
+        if (table.getSuper() != null && table.getSuper().equals(className)) return null;
+
         // Check if class is imported
         for (String importName : table.getImports()) {
             String importClassName = importName.substring(importName.lastIndexOf('.') + 1);
             if (importClassName.equals(className)) return null;
         }
-
-        // Check if object is of the superclass
-        if (!table.getSuper().isBlank() && table.getSuper().equals(className)) return null;
 
         // Object's class wasn't found
         addReport(Report.newError(
@@ -104,6 +104,19 @@ public class ExpressionChecker extends AnalysisVisitor {
                 "Class '" + className + "' does not exist.",
                 null)
         );
+
+        JmmNode parentNode = newObjectExpr.getParent();
+
+        // Check context of object creation
+        if (!parentNode.getKind().equals("AssignExpr") && !parentNode.getKind().equals("AssignStmt")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    newObjectExpr.getLine(),
+                    newObjectExpr.getColumn(),
+                    "Object creation must be assigned to a variable.",
+                    null)
+            );
+        }
 
         return null;
     }
@@ -130,12 +143,12 @@ public class ExpressionChecker extends AnalysisVisitor {
         }
 
         // Check if the variable is an array
-        if (!varType.isArray()) {
+        if (!(varType.getName().equals("int") && varType.isArray())) {
             addReport(Report.newError(
                     Stage.SEMANTIC,
                     arrayAccessExpr.getLine(),
                     arrayAccessExpr.getColumn(),
-                    "Cannot access an index on a non-array type.",
+                    "Variable '" + varRef.get("name") + "' is not an array.",
                     null)
             );
         }
@@ -292,6 +305,17 @@ public class ExpressionChecker extends AnalysisVisitor {
 
         Type objectType = TU.getExprType(object);
 
+        // Check if the variable exists
+        if (objectType.getName().equals("unknown")) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    lengthExpr.getLine(),
+                    lengthExpr.getColumn(),
+                    "Variable is not declared",
+                    null)
+            );
+        }
+
         // Check if the object is an array
         if (!objectType.isArray()) {
             addReport(Report.newError(
@@ -320,7 +344,7 @@ public class ExpressionChecker extends AnalysisVisitor {
                     Stage.SEMANTIC,
                     notExpr.getLine(),
                     notExpr.getColumn(),
-                    "Operator '!' cannot be applied to " + exprType.getName(),
+                    "Operator '!' cannot be applied to non-boolean type '" + exprType.getName() + "'.",
                     null
             ));
         }
@@ -381,31 +405,19 @@ public class ExpressionChecker extends AnalysisVisitor {
             );
         }
 
-        JmmNode expectedType = arrayStmt.getChild(0);
-
-        // Check if array expression has an integer literal as type
-        if (!expectedType.getKind().equals("IntegerLiteral")) {
-            addReport(Report.newError(
-                    Stage.SEMANTIC,
-                    expectedType.getLine(),
-                    expectedType.getColumn(),
-                    "Array expression must be of type integer.",
-                    null)
-            );
-        }
-
-        for (int i = 1; i < arrayStmt.getChildren().size(); i++) {
+        // Check if array expression is of type integer
+        for (int i = 0; i < arrayStmt.getChildren().size(); i++) {
             JmmNode element = arrayStmt.getChild(i);
 
-            // Check if array expression has the same type as the first element
-            if (!element.getKind().equals(expectedType.getKind())) {
+            if (!element.getKind().equals("IntegerLiteral")) {
                 addReport(Report.newError(
                         Stage.SEMANTIC,
                         element.getLine(),
                         element.getColumn(),
-                        "Array expression must have the same type.",
+                        "Array expression must contain only integer literals.",
                         null)
                 );
+                return null;
             }
         }
 
