@@ -44,13 +44,9 @@ public class TypeUtils {
             case BINARY_OP -> getBinaryOpType(expr);
             case METHOD_CALL -> getMethodReturnType(expr);
             case THIS_EXPR -> new Type(table.getClassName(), false);
-            case LENGTH_EXPR, INTEGER_LITERAL -> new Type("int", false);
+            case LENGTH_EXPR, INTEGER_LITERAL, ARRAY_ACCESS -> new Type("int", false);
             case NEW_ARRAY, ARRAY_EXPR, VAR_ARGS -> new Type("int", true);
             case NOT_EXPR, BOOLEAN_LITERAL -> new Type("boolean", false);
-            case ARRAY_ACCESS -> {
-                Type arrayType = getExprType(expr.getChild(0));
-                yield new Type(arrayType.getName(), false);
-            }
             default -> throw new RuntimeException("Unknown expression kind: " + Kind.fromString(expr.getKind()));
         };
     }

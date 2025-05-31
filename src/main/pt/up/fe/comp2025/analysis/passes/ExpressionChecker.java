@@ -43,6 +43,25 @@ public class ExpressionChecker extends AnalysisVisitor {
                     "Array size must be an integer.",
                     null)
             );
+        } else {
+            int sizeValue = Integer.parseInt(sizeExpr.get("intValue"));
+            if (sizeValue < 0) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        newArrayExpr.getLine(),
+                        newArrayExpr.getColumn(),
+                        "Array size cannot be negative.",
+                        null)
+                );
+            } else if (sizeValue == 0) {
+                addReport(Report.newWarn(
+                        Stage.SEMANTIC,
+                        newArrayExpr.getLine(),
+                        newArrayExpr.getColumn(),
+                        "Creating an array of size 0 is not recommended.",
+                        null)
+                );
+            }
         }
 
         JmmNode parentNode = newArrayExpr.getParent();
@@ -130,6 +149,17 @@ public class ExpressionChecker extends AnalysisVisitor {
                     "Array index must be an integer.",
                     null)
             );
+        } else if (indexExpr.hasAttribute("intValue")) { // :/
+            int indexValue = Integer.parseInt(indexExpr.get("intValue"));
+            if (indexValue < 0) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        arrayAccessExpr.getLine(),
+                        arrayAccessExpr.getColumn(),
+                        "Array index cannot be negative.",
+                        null)
+                );
+            }
         }
 
         return null;
