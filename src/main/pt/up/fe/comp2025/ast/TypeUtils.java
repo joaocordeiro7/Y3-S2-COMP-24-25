@@ -37,6 +37,7 @@ public class TypeUtils {
      */
     public Type getExprType(JmmNode expr) {
         return switch (Kind.fromString(expr.getKind())) {
+            case TYPE_STMT -> convertType(expr);
             case EXPR, ASSIGN_EXPR -> getExprType(expr.getChild(0));
             case PAREN_EXPR -> getChildOrVoid(expr);
             case NEW_OBJECT -> new Type(expr.get("className"), false);
@@ -222,5 +223,19 @@ public class TypeUtils {
 
         for (JmmNode child : currentNode.getChildren())
             traverseAndCollectBlockVarDecls(child, collectedNodes);
+    }
+
+    // 🔍 Check if a method is static
+    public static boolean isMethodStatic(JmmNode node) {
+        do {
+            if (node.getKind().equals("MethodDeclaration") ||
+                node.getKind().equals("VoidMethod") ||
+                node.getKind().equals("MainMethod")) break;
+            node = node.getParent();
+        } while (node != null);
+
+        assert node != null;
+
+        return node.get("isStatic").equals("true");
     }
 }
