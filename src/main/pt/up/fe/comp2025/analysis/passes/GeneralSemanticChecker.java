@@ -16,6 +16,7 @@ import java.util.List;
 public class GeneralSemanticChecker extends AnalysisVisitor {
 
     private String currentMethod;
+    private int returnStmtCount = 0;
 
     @Override
     public void buildVisitor() {
@@ -140,6 +141,7 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
     // 🔍 Check method declarations
     private Void visitMethodDecl(JmmNode methodDecl, SymbolTable table) {
         // Set the current method
+        returnStmtCount = 0;
         currentMethod = TypeUtils.getMethodSignature(methodDecl);
 
         // Get the method parameters
@@ -313,6 +315,31 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
     private Void visitReturnStmt(JmmNode returnStmt, SymbolTable table) {
         // Check if the return statement is inside a method
         SpecsCheck.checkNotNull(currentMethod, () -> "Expected current method to be set");
+
+        // Check for multiple return statements in a method
+        boolean inConditional = false;
+        JmmNode parentNode = returnStmt.getParent();
+        while (parentNode != null &&
+                !parentNode.getKind().equals("MethodDeclaration") &&
+                !parentNode.getKind().equals("MainMethod")) {
+            if (parentNode.getKind().equals("IfStmt") || parentNode.getKind().equals("WhileStmt")) {
+                inConditional = true;
+                break;
+            }
+            parentNode = parentNode.getParent();
+        }
+        if (!inConditional) {
+            returnStmtCount++;
+            if (returnStmtCount > 1) {
+                addReport(Report.newError(
+                        Stage.SEMANTIC,
+                        returnStmt.getLine(),
+                        returnStmt.getColumn(),
+                        "Multiple return statements in a method are not allowed.",
+                        null)
+                );
+            }
+        }
 
         // Initialize the TypeUtils class
         TypeUtils TU = new TypeUtils(table);
