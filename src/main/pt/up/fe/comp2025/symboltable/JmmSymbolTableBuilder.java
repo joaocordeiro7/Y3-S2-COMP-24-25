@@ -251,13 +251,25 @@ public class JmmSymbolTableBuilder {
                                     .replace(", ", ".")
                                     .replace("[", "")
                                     .replace("]", "");
-            if (!seenImports.add(importPath)) {
+
+            String importName = importPath.substring(importPath.lastIndexOf('.') + 1);
+
+            if (uniqueImportsList.contains(importPath)) {
                 reports.add(new Report(
                         ReportType.WARNING,
                         Stage.SEMANTIC,
                         importNode.getLine(),
                         importNode.getColumn(),
-                        "Duplicate import detected: '" + importPath + "'."));
+                        "Duplicate import detected: '" + importName + "'. "
+                ));
+            } else if (!seenImports.add(importName)) {
+                reports.add(new Report(
+                        ReportType.ERROR,
+                        Stage.SEMANTIC,
+                        importNode.getLine(),
+                        importNode.getColumn(),
+                        "Import with the same name already exists: '" + importName + "'. "
+                ));
             } else {
                 uniqueImportsList.add(importPath);
             }
