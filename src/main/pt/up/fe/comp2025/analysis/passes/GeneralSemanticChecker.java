@@ -408,6 +408,27 @@ public class GeneralSemanticChecker extends AnalysisVisitor {
 
         String varName = varRefExpr.get("name");
 
+        // Check if the current method is static
+        JmmNode currentMethodNode = varRefExpr;
+        while (currentMethodNode != null &&
+                !currentMethodNode.getKind().equals("MethodDeclaration") &&
+                !currentMethodNode.getKind().equals("MainMethod")) {
+            currentMethodNode = currentMethodNode.getParent();
+        }
+        boolean isStatic = currentMethodNode != null &&
+                currentMethodNode.hasAttribute("isStatic") &&
+                currentMethodNode.get("isStatic").equals("true");
+
+        if (isStatic && table.getFields().stream().anyMatch(field -> field.getName().equals(varName))) {
+            addReport(Report.newError(
+                    Stage.SEMANTIC,
+                    varRefExpr.getLine(),
+                    varRefExpr.getColumn(),
+                    "Cannot access a field '" + varName + "' from a static method.",
+                    null)
+            );
+        }
+
         // Check if variable is a library import
         for (String importName : table.getImports()) {
             String className = importName.substring(importName.lastIndexOf('.') + 1);
