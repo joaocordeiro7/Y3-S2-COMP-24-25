@@ -364,4 +364,13 @@ public class OllirTest {
 
     }
 
+    //CP2 UPDATES
+    @Test
+    public void trailingCommaTest() {
+        var result = getOllirResult("basic/TrailingComma.jmm");
+        assertNotNull("Resulting OLLIR code should not be null", result.getOllirCode());
+        assertFalse("OLLIR code should not contain trailing commas in invokes", result.getOllirCode().contains(",)"));
+        System.out.println(result.getOllirCode());
+    }
+
 }

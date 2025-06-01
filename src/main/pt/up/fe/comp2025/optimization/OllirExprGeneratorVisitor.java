@@ -184,7 +184,11 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
                     argsCode.append(argResults.get(i).getCode());
                     if (i < argResults.size() - 1) argsCode.append(", ");
                 }
-                call = "invokevirtual(" + callerName + callerOllirType + ", \"" + methodName + "\", " + argsCode + ").i32";
+                if (argResults.size() > 0) {
+                    call = "invokevirtual(" + callerName + callerOllirType + ", \"" + methodName + "\", " + argsCode + ").i32";
+                } else {
+                    call = "invokevirtual(" + callerName + callerOllirType + ", \"" + methodName + "\").i32";
+                }
             }
         }
 

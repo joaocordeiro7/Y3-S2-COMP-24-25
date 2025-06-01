@@ -1,0 +1,13 @@
+class TrailingComma {
+    public int test() {
+        int a;
+
+        a = this.noArgsMethod();
+
+        return a;
+    }
+
+    public int noArgsMethod() {
+        return 42;
+    }
+}
