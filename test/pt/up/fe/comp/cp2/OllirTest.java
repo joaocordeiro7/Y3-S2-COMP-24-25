@@ -373,4 +373,12 @@ public class OllirTest {
         System.out.println(result.getOllirCode());
     }
 
+    @Test
+    public void chainedCallsTest() {
+        var result = getOllirResult("basic/ChainedCalls.jmm");
+        assertNotNull("Resulting OLLIR code should not be null", result.getOllirCode());
+        assertTrue("Chained calls should use temporary variables", result.getOllirCode().contains(" :=."));
+        System.out.println(result.getOllirCode());
+    }
+
 }

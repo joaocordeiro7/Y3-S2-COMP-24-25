@@ -1,0 +1,17 @@
+class ChainedCalls {
+    public int test() {
+        int a;
+
+        a = this.method1().method2();
+
+        return a;
+    }
+
+    public ChainedCalls method1() {
+        return this;
+    }
+
+    public int method2() {
+        return 10;
+    }
+}

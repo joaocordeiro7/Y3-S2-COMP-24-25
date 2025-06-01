@@ -136,6 +136,9 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         if (caller.getKind().equals("ThisExpr")) {
             callerName = "this";
             callerOllirType = ollirTypes.toOllirType(types.getExprType(caller));
+        } else if (caller.getKind().equals("MethodCall")) {
+            callerName = "method";
+            callerOllirType = ollirTypes.toOllirType(types.getExprType(caller));
         } else {
             callerName = caller.get("name");
             callerOllirType = ollirTypes.toOllirType(types.getExprType(caller));
